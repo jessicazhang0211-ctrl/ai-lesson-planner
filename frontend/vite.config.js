@@ -32,8 +32,14 @@ function copyLegacyStatic() {
 export default defineConfig({
   plugins: [react(), copyLegacyStatic()],
   server: {
-    port: 5173,
-    strictPort: false
+    port: 8001,
+    strictPort: false,
+    proxy: {
+      "/api": {
+        target: "http://127.0.0.1:5000",
+        changeOrigin: true
+      }
+    }
   },
   preview: {
     port: 4173

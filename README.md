@@ -83,7 +83,7 @@ OPENAI_RETRY_COUNT=1
 GEMINI_API_KEY=your_gemini_key
 EXERCISE_GENERATION_MODEL=gemini-2.5-flash
 
-CORS_ORIGINS=http://127.0.0.1:5173,http://localhost:5173
+CORS_ORIGINS=http://127.0.0.1:8001,http://localhost:8001,http://127.0.0.1:8000,http://localhost:8000
 FLASK_DEBUG=1
 FLASK_USE_RELOADER=0
 ```
@@ -130,7 +130,7 @@ npm run dev
 默认访问地址：
 
 ```text
-http://127.0.0.1:5173
+http://127.0.0.1:8001
 ```
 
 常用入口：

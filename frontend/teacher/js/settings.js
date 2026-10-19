@@ -140,7 +140,7 @@ function t(key) {
 // ========== API / user cache ==========
 let me = null;
 let currentView = "profile";
-const API_BASE = "http://127.0.0.1:5000";
+const API_BASE = "";
 
 function authHeaders() {
   const u = JSON.parse(localStorage.getItem("login_user") || "{}");

@@ -1,0 +1,21 @@
+types {
+    text/html                             html htm;
+    text/css                              css;
+    text/plain                            txt;
+    text/xml                              xml;
+    application/javascript                js mjs;
+    application/json                      json map;
+    application/pdf                       pdf;
+    application/xml                       atom rss;
+    image/gif                             gif;
+    image/jpeg                            jpeg jpg;
+    image/png                             png;
+    image/svg+xml                         svg svgz;
+    image/webp                            webp;
+    image/x-icon                          ico;
+    font/ttf                              ttf;
+    font/otf                              otf;
+    font/woff                             woff;
+    font/woff2                            woff2;
+    application/octet-stream              bin exe dll;
+}

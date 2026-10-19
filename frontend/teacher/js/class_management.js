@@ -1225,7 +1225,7 @@ function exportClass() {
   if (!cls) return;
   // If this is a persisted class (numeric id), request server Excel export
   if (typeof cls.id === 'number') {
-    const API_BASE = 'http://127.0.0.1:5000';
+    const API_BASE = '';
     const user = getLoginUser();
     const headers = { 'X-User-Id': user && user.id ? String(user.id) : '' };
     const url = `${API_BASE}/api/class/${cls.id}/export?format=xlsx`;
@@ -1414,7 +1414,7 @@ function importCSVFile(file) {
 
 // helper to call backend endpoints with raw body (no JSON header)
 async function apiFetchRaw(path, opts = {}) {
-  const API_BASE = 'http://127.0.0.1:5000';
+  const API_BASE = '';
   const user = getLoginUser();
   const headers = (opts.headers || {});
   if (user && user.id) headers['X-User-Id'] = String(user.id);
@@ -1620,7 +1620,7 @@ function getLoginUser() {
 }
 
 async function apiFetch(path, opts = {}) {
-  const API_BASE = 'http://127.0.0.1:5000';
+  const API_BASE = '';
   const user = getLoginUser();
   const headers = (opts.headers || {});
   headers['Content-Type'] = headers['Content-Type'] || 'application/json';

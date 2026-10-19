@@ -70,7 +70,7 @@ function getFontCandidates(url) {
   ];
 }
 
-const API_BASE = "http://127.0.0.1:5000";
+const API_BASE = "";
 const LESSON_TEXT_MAX_CHARS = 12000;
 const lessonHistoryMap = new Map();
 

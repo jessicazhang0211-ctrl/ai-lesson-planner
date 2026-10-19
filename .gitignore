@@ -20,11 +20,18 @@ AItest/.env
 
 # Test outputs
 AItest/results/
+logs/
 
 # Node / frontend
 node_modules/
 **/node_modules/
 frontend/dist/
+
+# Local Nginx runtime
+tools/nginx-*/
+tools/nginx-*.zip
+nginx/logs/
+nginx/temp/
 
 # Secret-like files
 *.pem

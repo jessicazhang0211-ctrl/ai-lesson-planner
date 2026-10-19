@@ -312,7 +312,7 @@ async function saveExercise() {
   if (!currentPublishId) return;
   const answers = collectAnswers();
   try {
-    const res = await fetch(`http://127.0.0.1:5000/api/student/exercises/${currentPublishId}/save`, {
+    const res = await fetch(`/api/student/exercises/${currentPublishId}/save`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -338,7 +338,7 @@ async function submitExercise() {
   if (!currentPublishId) return;
   const answers = collectAnswers();
   try {
-    const res = await fetch(`http://127.0.0.1:5000/api/student/exercises/${currentPublishId}/submit`, {
+    const res = await fetch(`/api/student/exercises/${currentPublishId}/submit`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

@@ -1,6 +1,6 @@
 import { clearAuthStorage, readJson } from "../utils/storage.js";
 
-export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:5000";
+export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "";
 
 export class ApiError extends Error {
   constructor(message, status, payload) {
@@ -40,7 +40,8 @@ export async function apiRequest(path, options = {}) {
     requestHeaders.set("Content-Type", "application/json");
   }
 
-  const url = path.startsWith("http") ? path : `${API_BASE_URL}${path}`;
+  const apiBase = API_BASE_URL.replace(/\/$/, "");
+  const url = path.startsWith("http") ? path : `${apiBase}${path}`;
   const response = await fetch(url, {
     method,
     headers: requestHeaders,
