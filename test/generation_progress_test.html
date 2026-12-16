@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Generation progress regression checks</title>
+  <link rel="stylesheet" href="../frontend/teacher/css/teacher.css">
+  <style>body{padding:24px}main{max-width:680px;margin:auto}#output{padding:24px;border:1px solid #ddd;background:white;border-radius:12px}#results{white-space:pre-wrap;font-size:12px;margin-top:24px}</style>
+</head>
+<body>
+  <div data-generation-model="lesson" data-generation-model-name="test-model"></div>
+  <main></main>
+  <pre id="results"></pre>
+  <script>
+    let clock = 0;
+    let locale = "zh";
+    let sequence = 0;
+    const timers = new Map();
+    const results = [];
+    Object.defineProperty(performance, "now", { value: () => clock });
+    window.setInterval = callback => { timers.set(++sequence, callback); return sequence; };
+    window.clearInterval = id => timers.delete(id);
+    window.I18N = { getLocale: () => locale };
+    function advance(ms) {
+      clock += ms;
+      Array.from(timers.values()).forEach(callback => callback());
+    }
+    function assert(condition, message) { if (!condition) throw new Error(message); }
+    function fixture() {
+      document.querySelector("main").innerHTML = '<a id="genBtn" href="#">Generate</a> <a id="saveBtn" href="#">Save</a>'
+        + '<input id="topic"><button id="alreadyDisabled" disabled>Disabled</button>'
+        + '<div id="output" contenteditable="true"></div><div id="emptyState">Empty</div>';
+    }
+    function text(selector) { return document.querySelector(selector).textContent; }
+    function value() { return Number(document.querySelector('[role="progressbar"]').getAttribute("aria-valuenow")); }
+    function check(name, callback) {
+      fixture();
+      try { callback(); results.push("PASS: " + name); }
+      catch (error) { results.push("FAIL: " + name + ": " + error.message); throw error; }
+    }
+    localStorage.removeItem("generation_duration_v1:lesson:test-model");
+    localStorage.removeItem("generation_duration_v1:exercise:test-model");
+  </script>
+  <script src="../frontend/js/generation_progress.js"></script>
+  <script>
+    try {
+      check("Live progress, countdown, completion and restoring controls", () => {
+        const progress = GenerationProgress.start({ kind: "lesson" });
+        assert(value() === 0, "starts at zero");
+        assert(text(".generation-progress-time").includes("1分30秒"), "initial estimate");
+        assert(document.getElementById("output").contentEditable === "false", "preview locked");
+        assert(document.getElementById("topic").disabled, "form locked");
+        let clicks = 0;
+        const action = () => clicks++;
+        document.getElementById("genBtn").addEventListener("click", action);
+        document.getElementById("genBtn").click();
+        assert(clicks === 0, "duplicate click blocked");
+        advance(30000);
+        assert(value() > 0 && value() < 100, "progress advances");
+        assert(text(".generation-progress-time").includes("1分0秒"), "countdown updates");
+        advance(70000);
+        assert(value() < 100, "never finishes without a response");
+        assert(text(".generation-progress-time").includes("重新估算"), "overdue status");
+        progress.completeStep();
+        assert(value() === 98, "response received but preview not finished");
+        progress.finish();
+        assert(value() === 100, "success reaches 100");
+        progress.stop();
+        assert(timers.size === 0, "timer cleared");
+        assert(!document.getElementById("topic").disabled, "form unlocked");
+        assert(document.getElementById("alreadyDisabled").disabled, "original state preserved");
+        assert(document.getElementById("output").contentEditable === "true", "preview editable again");
+        document.getElementById("genBtn").click();
+        assert(clicks === 1, "clicks work after cleanup");
+        document.getElementById("genBtn").removeEventListener("click", action);
+        assert(Number(localStorage.getItem("generation_duration_v1:lesson:test-model")) > 0, "successful timing cached");
+      });
+      check("Multiple lessons use real completion counts and monotonic progress", () => {
+        localStorage.removeItem("generation_duration_v1:lesson:test-model");
+        const progress = GenerationProgress.start({ kind: "lesson", total: 3 });
+        assert(text(".generation-progress-time").includes("4分30秒"), "total includes all lessons");
+        advance(45000);
+        const before = value();
+        progress.completeStep();
+        assert(value() >= before, "progress does not go backward");
+        assert(text(".generation-progress-step").includes("已完成 1 节"), "first response counted");
+        assert(value() >= 33 && value() < 67, "one third finished");
+        advance(60000);
+        progress.completeStep();
+        assert(value() >= 66 && value() < 100, "two thirds finished");
+        advance(10000);
+        progress.completeStep();
+        progress.finish();
+        assert(value() === 100, "all lessons finished");
+        progress.stop();
+      });
+      check("Duplicate start does not create a second timer", () => {
+        const progress = GenerationProgress.start({ kind: "exercise" });
+        assert(GenerationProgress.start({ kind: "exercise" }) === progress, "same active controller");
+        assert(timers.size === 1, "one timer");
+        progress.stop();
+      });
+      check("Exercise question count affects remaining time; language changes live", () => {
+        const progress = GenerationProgress.start({ kind: "exercise", weight: 3 });
+        assert(text(".generation-progress-time").includes("3分0秒"), "30 questions use larger estimate");
+        locale = "en";
+        window.dispatchEvent(new Event("app:locale-changed"));
+        assert(text(".generation-progress-time").includes("about 3m 0s"), "English estimate");
+        advance(10000);
+        assert(text(".generation-progress-elapsed") === "Elapsed: 10s", "elapsed time live");
+        progress.stop();
+        locale = "zh";
+      });
+      check("Failure cleanup does not cache a successful duration", () => {
+        localStorage.removeItem("generation_duration_v1:exercise:test-model");
+        const progress = GenerationProgress.start({ kind: "exercise" });
+        advance(5000);
+        progress.stop();
+        assert(!progress.active && timers.size === 0, "failure clears state");
+        assert(!localStorage.getItem("generation_duration_v1:exercise:test-model"), "failure excluded from estimate");
+      });
+      check("Navigation cleans up timers and controls", () => {
+        const progress = GenerationProgress.start({ kind: "lesson" });
+        document.getElementById("output").replaceChildren();
+        advance(1000);
+        assert(!progress.active && timers.size === 0, "detached preview cleans up");
+        assert(!document.getElementById("topic").disabled, "controls restored");
+      });
+      check("A new page can start generation before the previous timer ticks", () => {
+        const previous = GenerationProgress.start({ kind: "lesson" });
+        fixture();
+        const next = GenerationProgress.start({ kind: "exercise" });
+        assert(next !== previous && !previous.active, "old page controller stopped");
+        assert(next.active && timers.size === 1, "new page has one active timer");
+        next.stop();
+      });
+      check("Unavailable timing cache does not break generation", () => {
+        const getItem = Storage.prototype.getItem;
+        const setItem = Storage.prototype.setItem;
+        Storage.prototype.getItem = () => { throw new Error("storage blocked"); };
+        Storage.prototype.setItem = () => { throw new Error("storage blocked"); };
+        try {
+          const progress = GenerationProgress.start({ kind: "exercise" });
+          advance(10000);
+          progress.completeStep();
+          progress.finish();
+          assert(value() === 100, "generation completes without storage");
+          progress.stop();
+        } finally {
+          Storage.prototype.getItem = getItem;
+          Storage.prototype.setItem = setItem;
+        }
+      });
+      document.getElementById("results").dataset.status = "passed";
+    } catch (error) {
+      document.getElementById("results").dataset.status = "failed";
+    }
+    document.getElementById("results").textContent = results.join("\n");
+    fixture();
+    const demo = GenerationProgress.start({ kind: "lesson", total: 3 });
+    advance(17000);
+  </script>
+</body>
+</html>

@@ -22,14 +22,15 @@ class Config:
     # Google Gemini API (免费额度：60 请求/分钟)
     GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 
-    # OpenAI API（教案生成专用）
+    # OpenAI API（教案和习题生成）
     OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
     OPENAI_BASE_URL = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1")
 
-    # 资源类型分模型配置：教案迁移到 GPT-5-mini，其他保持 Gemini
+    # 教案和习题使用 OpenAI；通用分析保留 Gemini
     LESSON_GENERATION_MODEL = os.getenv("LESSON_GENERATION_MODEL", "gpt-5-mini")
-    EXERCISE_GENERATION_MODEL = os.getenv("EXERCISE_GENERATION_MODEL", "gemini-2.5-flash")
+    EXERCISE_GENERATION_MODEL = os.getenv("EXERCISE_GENERATION_MODEL", "gpt-5-mini")
     LESSON_MAX_COMPLETION_TOKENS = int(os.getenv("LESSON_MAX_COMPLETION_TOKENS", "12000"))
+    EXERCISE_MAX_COMPLETION_TOKENS = int(os.getenv("EXERCISE_MAX_COMPLETION_TOKENS", "12000"))
     OPENAI_TIMEOUT_SECONDS = int(os.getenv("OPENAI_TIMEOUT_SECONDS", "300"))
     OPENAI_RETRY_COUNT = int(os.getenv("OPENAI_RETRY_COUNT", "1"))
     # JWT 设置

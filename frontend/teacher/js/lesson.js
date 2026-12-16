@@ -378,13 +378,12 @@ function formatKvLine(label, value) {
   return v ? `- ${label}：${v}` : "";
 }
 
-function formatLessonJsonToDocText(obj) {
-  const locale = getLocale();
+function formatLessonJsonToDocText(obj, locale = getLocale()) {
   const isEn = locale === "en";
   const lines = [];
-  const title = obj.lesson_title || obj.title || obj.topic || lessonDict[getLocale()].defaultPlanTitle;
+  const title = obj.lesson_title || obj.title || obj.topic || lessonDict[locale].defaultPlanTitle;
   lines.push(String(title));
-  lines.push(`${lessonDict[getLocale()].teacherLabel}: ${isEn ? "[Your Name]" : "[您的姓名]"}`);
+  lines.push(`${lessonDict[locale].teacherLabel}: ${isEn ? "[Your Name]" : "[您的姓名]"}`);
   lines.push("");
 
   const objectivesList = Array.isArray(obj.learning_objectives)
@@ -695,6 +694,115 @@ async function apiLessonVersionDetail(lessonId, logId) {
 }
 
 let currentDiffDetail = null;
+let currentDisplayDiff = null;
+
+function _versionBody(raw) {
+  let text = String(raw || "").replace(/\r\n?/g, "\n").trim();
+  const header = text.match(/^__META__(.*?)__\n/s);
+  if (header) {
+    try {
+      JSON.parse(header[1]);
+      text = text.slice(header[0].length).trim();
+    } catch { /* Preserve content if this is not a valid metadata header. */ }
+  }
+  return text;
+}
+
+function _compareLessonLines(before, after) {
+  const left = before ? before.split("\n") : [];
+  const right = after ? after.split("\n") : [];
+  const result = [];
+  let prefix = 0;
+  while (prefix < left.length && prefix < right.length && left[prefix] === right[prefix]) {
+    result.push({ type: "equal", text: left[prefix++] });
+  }
+  let suffix = 0;
+  while (suffix < left.length - prefix && suffix < right.length - prefix
+    && left[left.length - suffix - 1] === right[right.length - suffix - 1]) suffix++;
+  const a = left.slice(prefix, left.length - suffix);
+  const b = right.slice(prefix, right.length - suffix);
+  // Bound comparison memory for unusually large imported documents.
+  if (a.length * b.length > 1000000) {
+    a.forEach(text => result.push({ type: "del", text }));
+    b.forEach(text => result.push({ type: "add", text }));
+  } else {
+    const columns = b.length + 1;
+    const lengths = new Uint32Array((a.length + 1) * columns);
+    for (let i = a.length - 1; i >= 0; i--) {
+      for (let j = b.length - 1; j >= 0; j--) {
+        lengths[i * columns + j] = a[i] === b[j]
+          ? 1 + lengths[(i + 1) * columns + j + 1]
+          : Math.max(lengths[(i + 1) * columns + j], lengths[i * columns + j + 1]);
+      }
+    }
+    let i = 0;
+    let j = 0;
+    while (i < a.length || j < b.length) {
+      if (i < a.length && j < b.length && a[i] === b[j]) {
+        result.push({ type: "equal", text: a[i] });
+        i++; j++;
+      } else if (i < a.length && (j === b.length || lengths[(i + 1) * columns + j] >= lengths[i * columns + j + 1])) {
+        result.push({ type: "del", text: a[i++] });
+      } else {
+        result.push({ type: "add", text: b[j++] });
+      }
+    }
+  }
+  left.slice(left.length - suffix).forEach(text => result.push({ type: "equal", text }));
+  return result;
+}
+
+function _getDisplayDiff(detail) {
+  const locale = getLocale();
+  if (currentDisplayDiff?.detail === detail && currentDisplayDiff.locale === locale) return currentDisplayDiff;
+  const beforeBody = _versionBody(detail?.before_content);
+  const afterBody = _versionBody(detail?.after_content);
+  // Match the language of saved document headings even if the UI language changed.
+  const documentLocale = [afterBody, beforeBody].map(text => {
+    if (/^二、\s*教学目标/m.test(text)) return "zh";
+    if (/^II\.\s*Teaching Objectives/m.test(text)) return "en";
+    return null;
+  }).find(Boolean) || locale;
+  const display = text => {
+    const parsed = tryParseJsonObject(text);
+    return (parsed ? formatLessonJsonToDocText(parsed, documentLocale) : text).replace(/\r\n?/g, "\n").trim();
+  };
+  const operations = _compareLessonLines(display(beforeBody), display(afterBody));
+  const rows = [];
+  for (let i = 0; i < operations.length;) {
+    const op = operations[i];
+    if (op.type === "equal") {
+      rows.push({ before: op.text, after: op.text, beforeType: "equal", afterType: "equal" });
+      i++;
+      continue;
+    }
+    const removed = [];
+    const added = [];
+    while (i < operations.length && operations[i].type !== "equal") {
+      const next = operations[i++];
+      (next.type === "del" ? removed : added).push(next.text);
+    }
+    for (let j = 0; j < Math.max(removed.length, added.length); j++) {
+      rows.push({ before: removed[j] ?? "", after: added[j] ?? "", beforeType: j < removed.length ? "del" : "equal", afterType: j < added.length ? "add" : "equal" });
+    }
+  }
+  const visible = new Set();
+  operations.forEach((op, index) => {
+    if (op.type !== "equal") {
+      for (let i = Math.max(0, index - 3); i <= Math.min(operations.length - 1, index + 3); i++) visible.add(i);
+    }
+  });
+  const unified = [];
+  let previous = -1;
+  Array.from(visible).sort((a, b) => a - b).forEach(index => {
+    if (previous >= 0 && index > previous + 1) unified.push("…");
+    const op = operations[index];
+    unified.push(`${op.type === "del" ? "-" : op.type === "add" ? "+" : " "}${op.text}`);
+    previous = index;
+  });
+  currentDisplayDiff = { detail, locale, rows, unified };
+  return currentDisplayDiff;
+}
 
 function _filteredLines(lines, keyword) {
   const arr = Array.isArray(lines) ? lines : [];
@@ -710,7 +818,7 @@ function _escape(s) {
 function _renderUnified(detail, keyword) {
   const linesEl = document.getElementById("diffLines");
   if (!linesEl) return;
-  const raw = detail?.diff?.line_diff || [];
+  const raw = _getDisplayDiff(detail).unified;
   const lines = _filteredLines(raw, keyword);
   if (!lines.length) {
     linesEl.innerHTML = `<div class="diff-line meta">${lessonDict[getLocale()].diffEmpty}</div>`;
@@ -718,9 +826,10 @@ function _renderUnified(detail, keyword) {
   }
   linesEl.innerHTML = lines.map((ln) => {
     const s = String(ln || "");
-    let cls = "meta";
-    if (s.startsWith("+") && !s.startsWith("+++")) cls = "add";
-    else if (s.startsWith("-") && !s.startsWith("---")) cls = "del";
+    let cls = "equal";
+    if (s.startsWith("+")) cls = "add";
+    else if (s.startsWith("-")) cls = "del";
+    else if (s === "…") cls = "meta";
     return `<div class="diff-line ${cls}">${_escape(s)}</div>`;
   }).join("");
 }
@@ -730,15 +839,14 @@ function _renderSplit(detail, keyword) {
   const afterEl = document.getElementById("diffAfter");
   if (!beforeEl || !afterEl) return;
 
-  const beforeLines = _filteredLines(String(detail?.before_content || "").split(/\r?\n/), keyword);
-  const afterLines = _filteredLines(String(detail?.after_content || "").split(/\r?\n/), keyword);
-
-  beforeEl.innerHTML = beforeLines.length
-    ? beforeLines.map((x) => `<div class="diff-line del">${_escape(x)}</div>`).join("")
+  const kw = String(keyword || "").trim().toLowerCase();
+  const rows = _getDisplayDiff(detail).rows.filter(row => !kw
+    || row.before.toLowerCase().includes(kw) || row.after.toLowerCase().includes(kw));
+  const renderSide = side => rows.length
+    ? rows.map(row => `<div class="diff-line ${row[`${side}Type`]}">${_escape(row[side]) || "&#8203;"}</div>`).join("")
     : `<div class="diff-line meta">${lessonDict[getLocale()].diffEmpty}</div>`;
-  afterEl.innerHTML = afterLines.length
-    ? afterLines.map((x) => `<div class="diff-line add">${_escape(x)}</div>`).join("")
-    : `<div class="diff-line meta">${lessonDict[getLocale()].diffEmpty}</div>`;
+  beforeEl.innerHTML = renderSide("before");
+  afterEl.innerHTML = renderSide("after");
 }
 
 function _setDiffMode(mode) {
@@ -798,6 +906,7 @@ function refreshDiffRender() {
 
 function renderDiffView(detail) {
   currentDiffDetail = detail || null;
+  currentDisplayDiff = null;
   refreshDiffRender();
 }
 
@@ -872,12 +981,8 @@ async function loadVersionsForCurrent() {
   }
 }
 
-function showLoading(){
-  const out = document.getElementById('output');
-  const empty = document.getElementById('emptyState');
-  empty.style.display = 'none';
-  delete out.dataset.rawText;
-  out.innerHTML = `<div class="spinner"></div><div style="margin-top:8px;color:#9aa3ad">${lessonDict[getLocale()].generating}</div>`;
+function showLoading(total = 1){
+  return window.GenerationProgress.start({ kind: "lesson", total });
 }
 
 async function ensurePdfFontLoaded(doc) {
@@ -1149,10 +1254,12 @@ function downloadTxt(filename, text) {
 }
 
 let currentLessonId = null;
+let lessonGenerationProgress = null;
 
 function bindLessonEvents() {
   document.getElementById("genBtn").addEventListener("click", async (e) => {
     e.preventDefault();
+    if (lessonGenerationProgress?.active) return;
 
     const input = normalizeLessonInputForLocale({
       grade: val("grade"),
@@ -1174,12 +1281,14 @@ function bindLessonEvents() {
 
     // 发送到后端 AI 生成
     try {
-      showLoading();
       const lessonCount = Math.max(1, Number(input.lesson_count) || 1);
+      lessonGenerationProgress = showLoading(lessonCount);
       if (lessonCount === 1) {
         const result = await requestLessonGeneration(input);
         if (result.authExpired) return;
         if (result.ok && result.payload) {
+          lessonGenerationProgress.completeStep();
+          lessonGenerationProgress.finish();
           setOutputFromAny(result.payload.lesson_plan, result.payload.lesson_plan_json || null);
           const reviewNeeded = Boolean(result.payload.need_review || (result.payload.lesson_plan_json && result.payload.lesson_plan_json._meta && result.payload.lesson_plan_json._meta.status === "need_review"));
           const reviewReasons = result.payload.review_reasons || (result.payload.lesson_plan_json && result.payload.lesson_plan_json._meta ? result.payload.lesson_plan_json._meta.review_reasons : []);
@@ -1221,6 +1330,7 @@ function bindLessonEvents() {
         if (!result.ok || !result.payload) {
           throw new Error(result.detail || lessonDict[getLocale()].unknownError);
         }
+        lessonGenerationProgress.completeStep();
 
         const sectionText = getDisplayTextFromAny(result.payload.lesson_plan, result.payload.lesson_plan_json || null);
         const stageTitle = getLocale() === "en"
@@ -1235,6 +1345,7 @@ function bindLessonEvents() {
         if (Array.isArray(reasons)) reasons.forEach((x) => mergedReasons.push(String(x || "").trim()));
       }
 
+      lessonGenerationProgress.finish();
       setOutput(mergedSections.join(sectionDivider));
       setReviewBadge(hasNeedReview, Array.from(new Set(mergedReasons.filter(Boolean))));
       localStorage.setItem("last_lesson_plan", getOutputText());
@@ -1245,6 +1356,8 @@ function bindLessonEvents() {
       alert(`${lessonDict[getLocale()].networkError}: ${err.message}`);
       setOutput('');
       setReviewBadge(false);
+    } finally {
+      lessonGenerationProgress?.stop();
     }
   });
 
@@ -1390,7 +1503,7 @@ async function apiHistory(){
 async function refreshHistory(options = {}){
   const autoOpenLatest = Boolean(options.autoOpenLatest);
   const list = await apiHistory();
-  if (autoOpenLatest) {
+  if (autoOpenLatest && !lessonGenerationProgress?.active) {
     if (Array.isArray(list) && list.length > 0) {
       const latest = list[0];
       currentLessonId = Number(latest.id) || null;

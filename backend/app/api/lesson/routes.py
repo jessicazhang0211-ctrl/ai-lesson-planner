@@ -32,6 +32,14 @@ import re
 import difflib
 
 bp = Blueprint("lesson", __name__, url_prefix="/api/lesson")
+
+
+@bp.route("/model", methods=["GET"])
+@token_required
+def generation_model():
+    return ok({"provider": "OpenAI", "model": Config.LESSON_GENERATION_MODEL})
+
+
 _EXAMPLE_STRUCTURE_TEMPLATE = None
 _UK_GUARDRAILS = None
 _UK_LESSON_SCHEMA = None

@@ -7,7 +7,7 @@ const exerciseDict = {
     lessonRef:"选择已生成教案", lessonRefHint:"可选择教案生成里已生成的教案，按其中重难点参考出题。", lessonRefEmpty:"不选择教案", lessonRefRefresh:"刷新教案列表", lessonRefLoading:"教案加载中...",
     difficulty:"难度", easy:"简单", medium:"中等", hard:"较难",
     count:"题量", includeAnswer:"包含答案解析", yes:"是", no:"否",
-    generate:"生成习题", clear:"清空", hint:"目前为模板生成 + 数据库存档，后续可接入 AI 模型提升题目质量。",
+    generate:"生成习题", clear:"清空", hint:"填写信息后点击“生成习题”，由当前 AI 模型生成题目并保存到历史记录。",
     preview:"预览", copy:"复制", save:"保存", downloadPdf:"下载 PDF", downloadWord:"下载 Word",
     emptyTitle:"还没有内容", emptySub:"填写左侧信息并点击“生成习题”。",
     required:"请至少填写知识点/主题", copied:"已复制到剪贴板",
@@ -33,7 +33,7 @@ const exerciseDict = {
     lessonRef:"Choose generated lesson", lessonRefHint:"Select a generated lesson and use its key/difficult points as reference.", lessonRefEmpty:"No lesson selected", lessonRefRefresh:"Refresh lessons", lessonRefLoading:"Loading lessons...",
     difficulty:"Difficulty", easy:"Easy", medium:"Medium", hard:"Hard",
     count:"Count", includeAnswer:"Include answers", yes:"Yes", no:"No",
-    generate:"Generate", clear:"Clear", hint:"Template generator + saved to DB. You can plug in AI later.",
+    generate:"Generate", clear:"Clear", hint:"Fill in the details and click Generate. The current AI model creates exercises and saves them to history.",
     preview:"Preview", copy:"Copy", save:"Save", downloadPdf:"Download PDF", downloadWord:"Download Word",
     emptyTitle:"No content yet", emptySub:"Fill the form and click “Generate”.",
     required:"Please fill in the topic/skill", copied:"Copied",
@@ -625,20 +625,25 @@ async function refreshLessonSelect(){
   }
 }
 
+let exerciseGenerationProgress = null;
+
 function bindEvents(){
   document.getElementById("genBtn").addEventListener("click", async (e)=>{
     e.preventDefault();
+    if (exerciseGenerationProgress?.active) return;
     const p = payloadFromForm();
     const lessonFile = document.getElementById("lessonFile")?.files?.[0] || null;
     if(!p.topic){
       alert(t("required"));
       return;
     }
-    setOutput(t("loading"));
     try{
+      exerciseGenerationProgress = window.GenerationProgress.start({ kind: "exercise", weight: Number(p.count || 10) / 10 });
       const r = await apiGenerate(p, lessonFile);
+      exerciseGenerationProgress.completeStep();
       lastStructuredExercise = tryParseJson(r.content);
       const formatted = formatExerciseContent(r.content, p);
+      exerciseGenerationProgress.finish();
       setOutput(formatted);
       localStorage.setItem("last_exercise", formatted);
       currentExerciseId = r.exercise_id || null;
@@ -648,6 +653,8 @@ function bindEvents(){
       const msg = (err && err.message) ? err.message : t("genFail");
       alert(msg || t("genFail"));
       setOutput("");
+    } finally {
+      exerciseGenerationProgress?.stop();
     }
   });
 
@@ -755,7 +762,7 @@ async function refreshHistory(options = {}){
   const autoOpenLatest = Boolean(options.autoOpenLatest);
   try{
     const list = await apiHistory();
-    if (autoOpenLatest) {
+    if (autoOpenLatest && !exerciseGenerationProgress?.active) {
       if (Array.isArray(list) && list.length > 0) {
         const latest = list[0];
         currentExerciseId = Number(latest.id) || null;
@@ -772,7 +779,7 @@ async function refreshHistory(options = {}){
     renderHistory(list);
   }catch(err){
     console.error(err);
-    if (autoOpenLatest) {
+    if (autoOpenLatest && !exerciseGenerationProgress?.active) {
       currentExerciseId = null;
       setOutput("");
       localStorage.removeItem("last_exercise");

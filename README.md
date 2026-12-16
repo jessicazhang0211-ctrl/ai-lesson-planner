@@ -17,7 +17,7 @@ AI Lesson Planner 是一个面向教学场景的 AI 备课与学习管理系统�
 
 - 后端：Python、Flask、Flask-SQLAlchemy、PyMySQL、Flask-CORS、PyJWT、python-dotenv
 - 数据库：MySQL，字符集建议使用 `utf8mb4`
-- AI 服务：OpenAI API 用于教案生成，Google Gemini 用于习题/通用文本生成
+- AI 服务：OpenAI API 用于教案和习题生成，Google Gemini 用于学情分析等通用文本生成
 - 前端：Vite、React、React Router、Lucide React，并兼容已有静态 HTML/CSS/JS 页面
 - 测试与实验：Python 脚本、JSON/CSV 测试数据、OpenPyXL、Matplotlib
 
@@ -81,7 +81,8 @@ OPENAI_TIMEOUT_SECONDS=300
 OPENAI_RETRY_COUNT=1
 
 GEMINI_API_KEY=your_gemini_key
-EXERCISE_GENERATION_MODEL=gemini-2.5-flash
+EXERCISE_GENERATION_MODEL=gpt-5-mini
+EXERCISE_MAX_COMPLETION_TOKENS=12000
 
 CORS_ORIGINS=http://127.0.0.1:8001,http://localhost:8001,http://127.0.0.1:8000,http://localhost:8000
 FLASK_DEBUG=1
@@ -247,7 +248,7 @@ AItest/results/
 
 ### AI 生成功能不可用
 
-教案生成依赖 `OPENAI_API_KEY`，习题和部分分析能力依赖 `GEMINI_API_KEY`。如果只测试基础业务链路，可以暂时不配置 API Key。
+教案和习题生成依赖 `OPENAI_API_KEY`，共用 `OPENAI_BASE_URL`、超时与重试配置；习题模型和输出预算可分别通过 `EXERCISE_GENERATION_MODEL`、`EXERCISE_MAX_COMPLETION_TOKENS` 调整。部分分析能力依赖 `GEMINI_API_KEY`。如果只测试基础业务链路，可以暂时不配置 API Key。
 
 ### 表结构不完整
 

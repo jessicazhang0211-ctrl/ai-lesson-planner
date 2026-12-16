@@ -241,7 +241,7 @@ function renderProfilePanel(panel) {
 
     <div class="profile-head">
       <div class="profile-meta">
-        <img class="profile-avatar" src="${me?.avatar_url || "../assets/avatar.png"}" alt="avatar">
+        <img class="profile-avatar" src="${me?.avatar_url || "../assets/avatar.svg"}" alt="avatar">
         <div>
           <div class="profile-name">${escapeHtml(nickname)}</div>
           <div class="profile-sub">${t("phone")}：${maskPhone(me?.phone)}</div>

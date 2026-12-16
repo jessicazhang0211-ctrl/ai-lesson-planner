@@ -42,7 +42,13 @@ class AIService:
             return True
         return "timed out" in str(exc).lower()
 
-    def _call_openai_chat(self, prompt: str, model_name: str, max_completion_tokens: int) -> str:
+    def _call_openai_chat(
+        self,
+        prompt: str,
+        model_name: str,
+        max_completion_tokens: int,
+        system_prompt: str = "Return only the requested lesson-plan content.",
+    ) -> str:
         if not Config.OPENAI_API_KEY:
             raise RuntimeError("OpenAI API key not configured")
 
@@ -51,7 +57,7 @@ class AIService:
             {
                 "model": model_name,
                 "messages": [
-                    {"role": "system", "content": "Return only the requested lesson-plan content."},
+                    {"role": "system", "content": system_prompt},
                     {"role": "user", "content": prompt},
                 ],
                 "max_completion_tokens": max(64, int(max_completion_tokens)),
@@ -139,6 +145,17 @@ class AIService:
             prompt,
             model_name=Config.LESSON_GENERATION_MODEL,
             max_completion_tokens=max_tokens,
+        )
+
+    def generate_exercise_text(self, prompt: str, max_completion_tokens: int = None) -> str:
+        if not prompt:
+            raise ValueError("prompt is required")
+        max_tokens = Config.EXERCISE_MAX_COMPLETION_TOKENS if max_completion_tokens is None else int(max_completion_tokens)
+        return self._call_openai_chat(
+            prompt,
+            model_name=Config.EXERCISE_GENERATION_MODEL,
+            max_completion_tokens=max_tokens,
+            system_prompt="Return only the requested exercise content. Follow the requested format and language.",
         )
 
 

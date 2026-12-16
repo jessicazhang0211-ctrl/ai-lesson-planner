@@ -1,5 +1,6 @@
 # app/api/exercise/routes.py
 from flask import Blueprint, request, g
+from app.config import Config
 from app.utils.response import ok, err
 from app.models import Exercise
 from app.models.validation_log import ValidationLog
@@ -21,6 +22,13 @@ except Exception:
     Document = None
 
 bp = Blueprint("exercise", __name__, url_prefix="/api/exercise")
+
+
+@bp.route("/model", methods=["GET"])
+@token_required
+def generation_model():
+    return ok({"provider": "OpenAI", "model": Config.EXERCISE_GENERATION_MODEL})
+
 
 _LESSON_FILE_MAX_CHARS = 12000
 
@@ -437,7 +445,7 @@ Output JSON only. Do not include markdown code fences or extra text.
                         f"{custom_kb_context}\n"
                     )
 
-        content = ai_service.generate_text(prompt)
+        content = ai_service.generate_exercise_text(prompt)
         structured = extract_json(content)
 
         if lang == "en":
@@ -448,7 +456,7 @@ Output JSON only. Do not include markdown code fences or extra text.
                     "Do not add extra text.\n\n"
                     f"Current JSON:\n{json.dumps(structured, ensure_ascii=False, indent=2)}"
                 )
-                repaired_raw = ai_service.generate_text(repair_prompt)
+                repaired_raw = ai_service.generate_exercise_text(repair_prompt)
                 repaired_json = extract_json(repaired_raw)
                 if isinstance(repaired_json, dict) and not _json_contains_cjk_values(repaired_json):
                     structured = repaired_json
@@ -459,7 +467,7 @@ Output JSON only. Do not include markdown code fences or extra text.
                     "Preserve the original meaning and structure.\n\n"
                     f"{content}"
                 )
-                rewritten = ai_service.generate_text(rewrite_prompt)
+                rewritten = ai_service.generate_exercise_text(rewrite_prompt)
                 content = rewritten
                 parsed = extract_json(rewritten)
                 if isinstance(parsed, dict):

@@ -93,7 +93,7 @@ function rewriteLegacyText(value, pageSrc) {
 }
 
 function absoluteAssetUrl(value, pageSrc) {
-  return new URL(value, new URL(pageSrc, window.location.origin)).pathname;
+  return new URL(value, new URL(pageSrc, window.location.origin)).href;
 }
 
 export default function LegacyPage({ src, title }) {
