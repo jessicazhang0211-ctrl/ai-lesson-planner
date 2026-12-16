@@ -1,0 +1,138 @@
+/* Teacher application layout */
+html:root {
+  --ink: #172340;
+  --primary: #4f46e5;
+  --primary-weak: #eeedff;
+  --muted: #63708a;
+  --line: #e2e7f1;
+  --shadow: 0 3px 8px rgba(40, 51, 84, .035);
+  --bg: #f5f7fc;
+  --top: 68px;
+}
+html { scroll-padding-top: calc(var(--top) + 18px); }
+body { color: var(--ink); background: var(--bg); -webkit-font-smoothing: antialiased; }
+:where(a, button, input, select, textarea) { -webkit-tap-highlight-color: transparent; accent-color: var(--primary); }
+:where(button, a, input, select, textarea, [tabindex]):focus-visible { outline: 3px solid #887ff1; outline-offset: 3px; }
+:where(button, a) { touch-action: manipulation; }
+button:disabled { cursor: not-allowed; opacity: .55; }
+.teacher-icon { width: 1.25rem; height: 1.25rem; flex: none; }
+.topbar {
+  display: flex; align-items: center; gap: 15px;
+  height: var(--top); padding: 0 clamp(16px, 2vw, 34px);
+  position: sticky; top: 0; z-index: 65;
+  background: white; border-bottom: 1px solid var(--line);
+}
+.topbar a, .topbar button {
+  color: inherit; display: inline-flex; align-items: center; gap: 10px;
+  font-size: .88rem; font-weight: 500; cursor: pointer; border: 0;
+  background: transparent; text-decoration: none; border-radius: 9px;
+}
+.topbar .toggle-btn { padding: 9px; margin-left: -6px; color: #586580; }
+.logo { width: 34px; height: 34px; }
+.system-name { font-size: 1.075rem; font-weight: 730; letter-spacing: -.4px; }
+.topbar-right { position: relative; margin-left: auto; }
+.topbar-right #userArea { padding: 5px 9px; }
+.username { max-width: 27vw; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.avatar { width: 32px; height: 32px; border-radius: 50%; }
+#userArea .teacher-icon { width: 15px; color: var(--muted); }
+.user-menu {
+  padding: 6px; background: white; position: absolute; top: calc(100% + 6px); right: 0;
+  border: 1px solid var(--line); box-shadow: 0 12px 30px #16245014; border-radius: 14px; min-width: 168px;
+}
+.user-menu > * { width: 100%; padding: 12px; }
+.user-menu .logout { color: #b0313c; }
+.topbar button:hover, .user-menu a:hover, .menu-item:hover { background: var(--bg); }
+.layout { display: flex; align-items: flex-start; min-height: calc(100vh - var(--top)); }
+.sidebar {
+  background: white; width: clamp(212px, 17vw, 260px); flex: none; position: sticky; top: var(--top);
+  height: calc(100vh - var(--top)); height: calc(100dvh - var(--top));
+  border-right: 1px solid var(--line); overflow-y: auto; overscroll-behavior: contain;
+  scrollbar-width: thin; scrollbar-color: #d7ddeb transparent;
+}
+.menu { display: grid; gap: 26px; padding: 26px 14px; }
+.nav-group { display: grid; gap: 4px; }
+.nav-label { margin: 0 14px 6px; color: #757f98; font-weight: 600; font-size: .725rem; letter-spacing: .09em; text-transform: uppercase; }
+.menu-item {
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 14px; min-height: 44px; color: #46526c;
+  font-weight: 500; font-size: .9rem; line-height: 1.35;
+  border-radius: 10px; text-decoration: none;
+}
+.menu-item .teacher-icon { color: #73809b; }
+.menu-item.active { color: #443acc; background: var(--primary-weak); font-weight: 650; }
+.menu-item.active .teacher-icon { color: var(--primary); }
+.sidebar.collapsed { width: 76px; }
+.collapsed .nav-label { display: none; }
+.collapsed .menu-item { justify-content: center; }
+.collapsed .menu-item span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.layout > .content {
+  flex: 1; min-width: 0; margin-inline: auto; width: 100%; max-width: 1620px;
+  padding: clamp(20px, 2.5vw, 40px); overflow: visible;
+}
+.content :is(h1, .res-title, .review-title, .kb-title, .val-title) {
+  color: var(--ink); font-size: clamp(1.4rem, 2vw, 1.8rem); letter-spacing: -.035em; font-weight: 720; margin: 0;
+}
+.content :is(.page-head, .review-head, .kb-head, .val-head, .res-head, #pageTitle) { margin-bottom: 24px; }
+.content :is(.page-sub, .review-sub, .kb-sub, .val-sub, .res-sub) { margin-top: 6px; font-size: .88rem; color: var(--muted); line-height: 1.6; }
+.content :is(.page-head, .review-head, .kb-head, .val-head, .res-head, .res-actions, .cm-panel__header, .cm-content__head, .cm-panel__tools, .review-detail-head, .review-detail-tools) { flex-wrap: wrap; }
+.content :is(.card, .val-stat, .cm-panel, .cm-sidebar, .cm-card) {
+  border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); min-width: 0;
+  background: white;
+}
+.card { padding: clamp(16px, 1.5vw, 24px); }
+.content .card-title { color: var(--ink); font-size: 1rem; line-height: 1.5; font-weight: 670; }
+.content :is(.btn, .cm-btn) { min-height: 37px; border-radius: 9px; font-weight: 550; font-size: .84rem; }
+.content :is(.btn.primary, .cm-btn--primary, .btn-diff.active, .actions .primary-link) {
+  color: white; background: var(--primary); border: 1px solid transparent;
+}
+.content :is(.btn.primary, .cm-btn--primary, .actions .primary-link):hover { background: #3f36cf; text-decoration: none; }
+.content :is(.link, .edit-link, .ghost-link, .primary-link) { color: var(--primary); }
+.content :is(input, textarea, select) { color: var(--ink); max-width: 100%; min-width: 0; }
+.content :is(input, textarea, select):focus-visible { border-color: var(--primary); outline: 2px solid #d9d6ff; outline-offset: 1px; }
+.content :is(.review-item.active, .cm-classitem--active, .cm-chip--active, .settings-item.active) { background: var(--primary-weak); color: #443acc; border-color: #cac6ff; }
+.content :is(.review-layout, .res-layout, .review-filters, .res-filters, .cm-main, .settings-layout) > *,
+.content :is(.review-detail, .review-filter, .res-filter, .class-detail, .cm-panel__tools, .row-left, .profile-meta) { min-width: 0; }
+.content :is(.review-filter, .res-filter) > :is(select, input) { width: 100%; }
+.content :is(.review-item-title, .res-item-title, .row-value, .profile-name, .cm-classitem__title) { overflow-wrap: anywhere; }
+.settings-left { display: grid; gap: 16px; }
+.settings-group { padding: 8px; }
+.settings-item { border: 0; border-radius: 9px; font-size: .9rem; }
+.row-item:focus-within .row-actions { opacity: 1; }
+.cm-main .cm-content { min-width: 0; }
+.cm-layout .cm-main { grid-template-columns: minmax(255px, 27%) minmax(0, 1fr); }
+.cm-main .cm-h1, .cm-main .cm-card__value, .cm-main .cm-h2 { font-weight: 700; }
+.content .val-filters { grid-template-columns: repeat(3, minmax(105px, 1fr)) minmax(180px, 1.5fr); }
+@media (max-width: 1120px) {
+  .cm-layout .cm-main { grid-template-columns: minmax(0, 1fr); }
+  .cm-layout .cm-classlist { max-height: 280px; }
+}
+@media (max-width: 900px) {
+  html:root { --top: 60px; }
+  .topbar { gap: 7px; }
+  .sidebar { display: none; }
+  .sidebar.open { display: block; z-index: 64; width: min(84vw, 275px); position: fixed; left: 0; }
+  .sidebar-shade { position: fixed; inset: var(--top) 0 0; background: #13214452; z-index: 63; }
+  .content .val-filters, .content .review-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .row-item .row-actions { opacity: 1; }
+}
+@media (max-width: 640px) {
+  .layout > .content { padding: 20px 14px 32px; }
+  .topbar { padding-inline: 12px; }
+  .system-name { font-size: .94rem; }
+  .logo { width: 28px; height: 28px; }
+  .topbar .topbar-left { gap: 6px; }
+  .topbar-right #userArea { padding: 3px; gap: 4px; }
+  .username { display: none; }
+  .content .val-filters, .content .review-filters { grid-template-columns: minmax(0, 1fr); }
+  .content .review-layout, .content .res-layout { grid-template-columns: minmax(0, 1fr); }
+  .row-item, .row-left { flex-wrap: wrap; gap: 8px; }
+  .row-left { flex-direction: column; align-items: flex-start; width: 100%; }
+  .row-left .row-value { width: 100%; }
+  .content :is(.cm-grid2, .settings-layout) { grid-template-columns: minmax(0, 1fr); }
+  .content .cm-inline, .content .cm-filter, .content .cm-sidebar__header { flex-wrap: wrap; }
+  .content :is(input, select, textarea) { font-size: 16px; }
+}
+@media (hover: none) { .row-actions { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .layout * { transition-duration: 0s !important; scroll-behavior: auto !important; }
+}

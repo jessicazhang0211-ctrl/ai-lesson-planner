@@ -15,7 +15,7 @@
     const isEnglish = locale.toLowerCase().startsWith("en");
     const label = isEnglish ? "Generation model" : "当前生成模型";
     const value = model
-      ? `${model.provider} · ${model.model}`
+      ? `${model.provider} · ${model.model === "gpt-6-sol" ? "GPT-6 Sol" : model.model}`
       : failed
         ? (isEnglish ? "Unavailable" : "暂时无法获取")
         : (isEnglish ? "Loading…" : "加载中…");

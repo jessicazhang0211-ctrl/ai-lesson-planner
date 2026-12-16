@@ -61,19 +61,36 @@ def overview():
     completed = len(completed_list)
     submission_rate = int(round((completed / total) * 100)) if total else 0
 
-    scores_all = [a.score for a in assignments if a.score is not None]
+    # Reuse one ordered result for the score history, ten recent exercises
+    # and the thirty most recent diagnosis records.
+    graded_events = (
+        ExerciseSubmission.query
+        .filter(
+            ExerciseSubmission.publish_id.in_(pub_ids),
+            ExerciseSubmission.student_id == profile.student_id,
+        )
+        .order_by(ExerciseSubmission.updated_at.desc(), ExerciseSubmission.id.desc())
+        .all()
+    ) if pub_ids else []
+    pending = {s.publish_id for s in graded_events if s.status == "pending_review"}
+    completed_with_time = [
+        a for a in completed_list if a.score is not None and a.publish_id not in pending
+    ]
+    scores_all = [a.score for a in completed_with_time]
     avg_score_all = int(round(sum(scores_all) / len(scores_all))) if scores_all else None
 
-    now = datetime.datetime.now()
-    week_start = now - datetime.timedelta(days=7)
-    scores_week = [a.score for a in assignments if a.score is not None and (a.completed_at or a.created_at) and (a.completed_at or a.created_at) >= week_start]
+    # Assignment timestamps are stored as naive UTC.
+    week_start = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None) - datetime.timedelta(days=7)
+    scores_week = [
+        a.score for a in completed_with_time
+        if (a.completed_at or a.created_at) and (a.completed_at or a.created_at) >= week_start
+    ]
     avg_score_week = int(round(sum(scores_week) / len(scores_week))) if scores_week else None
 
     latest_score = None
-    completed_with_time = [a for a in assignments if a.score is not None]
     if completed_with_time:
-        completed_with_time.sort(key=lambda x: x.completed_at or x.created_at, reverse=True)
-        latest_score = completed_with_time[0].score
+        completed_with_time.sort(key=lambda x: x.completed_at or x.created_at or datetime.datetime.min)
+        latest_score = completed_with_time[-1].score
 
     # 学情分析应同时响应两类事件：
     # 1) 新完成作业；2) 教师批改后分数更新。
@@ -83,20 +100,8 @@ def overview():
         if a.status == "completed" and (a.completed_at or a.created_at)
     ]
 
-    graded_events = []
-    if pub_ids:
-        graded_events = (
-            ExerciseSubmission.query
-            .filter(
-                ExerciseSubmission.publish_id.in_(pub_ids),
-                ExerciseSubmission.student_id == profile.student_id,
-            )
-            .all()
-        )
-
     trend_items = []
     if completed_with_time:
-        completed_with_time.sort(key=lambda x: x.completed_at or x.created_at)
         for a in completed_with_time[-10:]:
             dt = a.completed_at or a.created_at
             label = dt.strftime("%m-%d") if dt else ""
@@ -112,15 +117,7 @@ def overview():
     wrong_total_by_type = {}
     total_by_type = {}
     if pub_ids:
-        submissions = (ExerciseSubmission.query
-            .filter(ExerciseSubmission.publish_id.in_(pub_ids), ExerciseSubmission.student_id == profile.student_id)
-            .order_by(ExerciseSubmission.updated_at.desc())
-            .limit(10)
-            .all())
-        pub_map = pub_map or {p.id: p for p in pubs}
-        exercises = exercises or {e.id: e for e in Exercise.query.filter(Exercise.id.in_(exercise_ids)).all()} if exercise_ids else {}
-
-        for s in submissions:
+        for s in graded_events[:10]:
             if not s.auto_result:
                 continue
             pub = pub_map.get(s.publish_id)
@@ -135,7 +132,7 @@ def overview():
             except Exception:
                 continue
             for q in structured.get("questions", []):
-                qid = q.get("id")
+                qid = str(q.get("id") or "")
                 qtype = (q.get("type") or "").lower()
                 if qtype in ("short", "essay"):
                     continue
@@ -152,14 +149,7 @@ def overview():
     # Structured student diagnosis records for profile persistence.
     diagnosis_records = []
     if pub_ids:
-        submissions_diag = (
-            ExerciseSubmission.query
-            .filter(ExerciseSubmission.publish_id.in_(pub_ids), ExerciseSubmission.student_id == profile.student_id)
-            .order_by(ExerciseSubmission.updated_at.desc())
-            .limit(30)
-            .all()
-        )
-        for s in submissions_diag:
+        for s in graded_events[:30]:
             if not s.auto_result:
                 continue
             pub = pub_map.get(s.publish_id)
@@ -172,14 +162,27 @@ def overview():
                 structured = json.loads(ex.content_json)
                 auto_result = json.loads(s.auto_result)
                 answers = json.loads(s.answers) if s.answers else {}
+                teacher_detail = json.loads(s.teacher_detail or "{}")
             except Exception:
                 continue
 
             for q in structured.get("questions", []):
-                qid = q.get("id")
+                qid = str(q.get("id") or "")
                 if not qid:
                     continue
-                is_correct = auto_result.get(qid) == "correct"
+                outcome = auto_result.get(qid)
+                if outcome == "pending":
+                    # Unmarked responses must not be counted as mistakes.
+                    detail = teacher_detail.get(qid) if isinstance(teacher_detail, dict) else None
+                    score = detail.get("score") if isinstance(detail, dict) else None
+                    if s.status != "graded" or score is None:
+                        continue
+                    try:
+                        is_correct = int(score) >= int(q.get("score") or 0)
+                    except (ValueError, TypeError):
+                        continue
+                else:
+                    is_correct = outcome == "correct"
                 expected = q.get("answer")
                 student_ans = answers.get(qid)
                 error_type = ""
@@ -206,7 +209,7 @@ def overview():
             [
                 s.updated_at or s.created_at
                 for s in graded_events
-                if (s.updated_at or s.created_at) and (s.status == "graded" or s.teacher_score is not None)
+                if (s.updated_at or s.created_at) and s.status == "graded"
             ],
             default=None,
         )
@@ -232,6 +235,8 @@ def overview():
             cached_analysis = None
 
     current_marker = _build_analysis_marker(assignments, graded_events)
+    if pending or any(s.teacher_detail for s in graded_events):
+        current_marker = "final-scores-v2:" + current_marker
 
     should_recompute = False
     if not cached_analysis:

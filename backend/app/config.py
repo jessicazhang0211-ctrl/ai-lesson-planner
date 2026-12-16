@@ -27,7 +27,7 @@ class Config:
     OPENAI_BASE_URL = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1")
 
     # 教案和习题使用 OpenAI；通用分析保留 Gemini
-    LESSON_GENERATION_MODEL = os.getenv("LESSON_GENERATION_MODEL", "gpt-5-mini")
+    LESSON_GENERATION_MODEL = os.getenv("LESSON_GENERATION_MODEL", "").strip() or "gpt-6-sol"
     EXERCISE_GENERATION_MODEL = os.getenv("EXERCISE_GENERATION_MODEL", "gpt-5-mini")
     LESSON_MAX_COMPLETION_TOKENS = int(os.getenv("LESSON_MAX_COMPLETION_TOKENS", "12000"))
     EXERCISE_MAX_COMPLETION_TOKENS = int(os.getenv("EXERCISE_MAX_COMPLETION_TOKENS", "12000"))

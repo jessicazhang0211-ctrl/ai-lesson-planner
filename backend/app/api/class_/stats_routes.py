@@ -1,12 +1,10 @@
 from .shared import *
-from .shared import _get_uid
 
 @bp.route('/<int:cid>/stats', methods=['GET'])
+@token_required
 def class_stats(cid: int):
-    uid = _get_uid()
-    if not uid:
-        return err('missing X-User-Id', http_status=401)
-    c = Classroom.query.get(cid)
+    uid = g.current_user_id
+    c = db.session.get(Classroom, cid)
     if not c or c.created_by != uid:
         return err('class not found', http_status=404)
 

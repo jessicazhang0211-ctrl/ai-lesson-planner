@@ -3,12 +3,14 @@ import os
 import random
 import string
 import time
+import sys
 import urllib.error
 import urllib.request
 from datetime import datetime
 
 BASE_URL = os.getenv("TEST_BASE_URL", "http://127.0.0.1:5000")
 REPORT_PATH = os.path.join(os.path.dirname(__file__), "TEST_REPORT.md")
+offline_client = None
 
 
 def _rand_suffix(n=6):
@@ -17,6 +19,9 @@ def _rand_suffix(n=6):
 
 
 def request_json(method, path, data=None, headers=None):
+    if offline_client is not None:
+        result = offline_client.open(path, method=method, headers=headers, json=data)
+        return result.status_code, result.get_json(silent=True) or {}
     url = BASE_URL + path
     body = None
     req_headers = {"Content-Type": "application/json"}
@@ -98,6 +103,19 @@ def write_report(results, context):
 
 
 if __name__ == "__main__":
+    if "--offline" in sys.argv:
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        sys.path.insert(0, str(root / "backend"))
+        from app import create_app
+        from app.config import Config
+        Config.SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
+        Config.JWT_SECRET = "offline-only-test-key-32-characters-minimum"
+        Config.GEMINI_API_KEY = Config.OPENAI_API_KEY = ""
+        offline_client = create_app().test_client()
+        BASE_URL = "Flask test client (SQLite in memory)"
+        (root / "logs").mkdir(exist_ok=True)
+        REPORT_PATH = root / "logs" / "offline-checks.md"
     results = []
     ctx = {}
 
@@ -273,7 +291,7 @@ if __name__ == "__main__":
     student_new_password = "Student123!"
 
     def test_student_change_password():
-        headers = {"X-User-Id": str(student_auth_holder["uid"])}
+        headers = {"Authorization": f"Bearer {student_auth_holder['token']}"}
         code, body = request_json("POST", "/api/user/change-password", {
             "current_password": "123456",
             "new_password": student_new_password,
@@ -296,14 +314,11 @@ if __name__ == "__main__":
         code, body = request_json("GET", "/api/student/assignments", headers=headers)
         assert_true(code == 200, f"student assignments(after change) code={code}, body={body}")
         data = body.get("data")
-        if isinstance(data, list):
-            return f"assignments={len(data)}"
-        # Backend ok() serializes empty list as {}; treat as empty set.
-        assert_true(isinstance(data, dict), f"assignments invalid body={body}")
-        return "assignments=0"
+        assert_true(isinstance(data, list), f"assignments invalid body={body}")
+        return f"assignments={len(data)}"
 
     def test_get_me():
-        headers = {"X-User-Id": str(teacher_uid_holder["value"])}
+        headers = {"Authorization": f"Bearer {teacher_token_holder['value']}"}
         code, body = request_json("GET", "/api/user/me", headers=headers)
         assert_true(code == 200, f"get me code={code}, body={body}")
         data = body.get("data") or {}
@@ -311,7 +326,7 @@ if __name__ == "__main__":
         return "get me ok"
 
     def test_update_me():
-        headers = {"X-User-Id": str(teacher_uid_holder["value"])}
+        headers = {"Authorization": f"Bearer {teacher_token_holder['value']}"}
         code, body = request_json("PATCH", "/api/user/me", {
             "nickname": f"nick_{suffix}",
             "school": "Test School",
@@ -322,7 +337,7 @@ if __name__ == "__main__":
         return "update me ok"
 
     def test_change_password_and_relogin():
-        headers = {"X-User-Id": str(teacher_uid_holder["value"])}
+        headers = {"Authorization": f"Bearer {teacher_token_holder['value']}"}
         code, body = request_json("POST", "/api/user/change-password", {
             "current_password": teacher_password,
             "new_password": new_teacher_password,

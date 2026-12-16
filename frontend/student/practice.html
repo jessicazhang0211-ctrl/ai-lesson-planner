@@ -8,34 +8,9 @@
 </head>
 <body>
 
-<header class="topbar">
-  <div class="topbar-left" onclick="goHome()">
-    <img src="../assets/logo.png" class="logo" alt="logo" />
-    <span class="system-name" id="appName" data-i18n="appName">AI 辅助备课系统</span>
-  </div>
-
-  <div class="topbar-right" onclick="toggleUserMenu()">
-    <span class="username" id="studentName">Student</span>
-    <img src="../assets/avatar.svg" class="avatar" alt="avatar" id="studentAvatar" />
-    <div class="user-menu" id="userMenu">
-      <div class="menu-item" onclick="goSettings()" data-i18n="menuSettings">设置</div>
-      <div class="menu-item logout" onclick="logout()" data-i18n="menuLogout">退出登录</div>
-    </div>
-  </div>
-</header>
-
+<header class="topbar"></header>
 <div class="layout">
-  <aside class="sidebar" id="sidebar">
-    <div class="toggle-btn" onclick="toggleSidebar()">☰</div>
-    <nav class="menu">
-      <a class="menu-item" href="./index.html" data-i18n="navOverview">学习概览</a>
-      <a class="menu-item active" href="./practice.html" data-i18n="navPractice">练习</a>
-      <a class="menu-item" href="./review.html" data-i18n="navReview">复习</a>
-      <a class="menu-item" href="./lessons.html" data-i18n="navLessons">教案资源</a>
-      <a class="menu-item" href="./scores.html" data-i18n="navScores">成绩与学情</a>
-      <a class="menu-item" href="./settings.html" data-i18n="navSettings">设置</a>
-    </nav>
-  </aside>
+  <aside class="sidebar" id="sidebar" data-section="practice"></aside>
 
   <main class="content">
     <section class="hero">
@@ -51,53 +26,25 @@
     <section class="card">
       <div class="card-head">
         <div>
-          <div class="card-title" data-i18n="taskTitle">待办练习</div>
-          <div class="card-sub" data-i18n="taskSub">按时完成并提交</div>
+          <div class="card-title" data-i18n="taskTitle">我的练习</div>
+          <div class="card-sub" data-i18n="taskSub">查看作业、继续草稿或回顾已完成练习</div>
         </div>
         <button class="btn" id="btnRefreshTasks" data-i18n="btnRefresh">刷新</button>
       </div>
-      <div class="list" id="taskList"></div>
+      <div class="task-filters">
+        <div class="filter-chips">
+          <button class="chip" data-filter="pending" aria-pressed="true" data-i18n="pending">待完成</button>
+          <button class="chip" data-filter="saved" aria-pressed="false" data-i18n="saved">已保存</button>
+          <button class="chip" data-filter="completed" aria-pressed="false" data-i18n="completed">已完成</button>
+        </div>
+        <label class="task-search">
+          <span class="sr-only" data-i18n="search">搜索练习</span>
+          <input type="search" id="taskSearch" data-i18n-placeholder="search" placeholder="搜索练习" />
+        </label>
+      </div>
+      <div class="list" id="taskList" aria-live="polite"></div>
     </section>
   </main>
-</div>
-
-<div class="modal" id="practiceModal" aria-hidden="true">
-  <div class="modal-backdrop" id="practiceClose"></div>
-  <div class="modal-panel">
-    <div class="modal-head">
-      <div class="modal-title" data-i18n="modalTitle">开始练习</div>
-      <button class="modal-close" id="practiceCloseBtn">×</button>
-    </div>
-    <div class="modal-body">
-      <div class="form-row">
-        <label data-i18n="countLabel">题量</label>
-        <select id="practiceCount">
-          <option value="5">5</option>
-          <option value="10" selected>10</option>
-          <option value="15">15</option>
-        </select>
-      </div>
-      <div class="form-row">
-        <label data-i18n="levelLabel">难度</label>
-        <select id="practiceLevel">
-          <option value="easy" data-i18n="levelEasy">简单</option>
-          <option value="medium" selected data-i18n="levelMedium">中等</option>
-          <option value="hard" data-i18n="levelHard">较难</option>
-        </select>
-      </div>
-      <div class="form-row">
-        <label data-i18n="modeLabel">模式</label>
-        <select id="practiceMode">
-          <option value="daily" data-i18n="modeDaily">每日练习</option>
-          <option value="review" data-i18n="modeReview">复习巩固</option>
-        </select>
-      </div>
-    </div>
-    <div class="modal-foot">
-      <button class="btn" id="practiceCancel" data-i18n="btnCancel">取消</button>
-      <button class="btn primary" id="practiceStart" data-i18n="btnStart">开始</button>
-    </div>
-  </div>
 </div>
 
 <script src="../js/i18n.js"></script>

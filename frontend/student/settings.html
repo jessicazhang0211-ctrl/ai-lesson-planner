@@ -3,39 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title data-i18n="pageTitle">学生设置 · AI 辅助备课系统</title>
+  <title data-i18n="pageTitle">学生设置 · AI Lesson Planner</title>
   <link rel="stylesheet" href="./css/student.css" />
 </head>
 <body>
 
-<header class="topbar">
-  <div class="topbar-left" onclick="goHome()">
-    <img src="../assets/logo.png" class="logo" alt="logo" />
-    <span class="system-name" id="appName" data-i18n="appName">AI 辅助备课系统</span>
-  </div>
-
-  <div class="topbar-right" onclick="toggleUserMenu()">
-    <span class="username" id="studentName">Student</span>
-    <img src="../assets/avatar.svg" class="avatar" alt="avatar" id="studentAvatar" />
-    <div class="user-menu" id="userMenu">
-      <div class="menu-item" onclick="goSettings()" data-i18n="menuSettings">设置</div>
-      <div class="menu-item logout" onclick="logout()" data-i18n="menuLogout">退出登录</div>
-    </div>
-  </div>
-</header>
-
+<header class="topbar"></header>
 <div class="layout">
-  <aside class="sidebar" id="sidebar">
-    <div class="toggle-btn" onclick="toggleSidebar()">☰</div>
-    <nav class="menu">
-      <a class="menu-item" href="./index.html" data-i18n="navOverview">学习概览</a>
-      <a class="menu-item" href="./practice.html" data-i18n="navPractice">练习</a>
-      <a class="menu-item" href="./review.html" data-i18n="navReview">复习</a>
-      <a class="menu-item" href="./lessons.html" data-i18n="navLessons">教案资源</a>
-      <a class="menu-item" href="./scores.html" data-i18n="navScores">成绩与学情</a>
-      <a class="menu-item active" href="./settings.html" data-i18n="navSettings">设置</a>
-    </nav>
-  </aside>
+  <aside class="sidebar" id="sidebar" data-section="settings"></aside>
 
   <main class="content">
     <h1 class="settings-page-title" data-i18n="pageHeading">设置</h1>
@@ -78,7 +53,7 @@
 
             <div class="settings-grid">
               <div class="settings-item">
-                <label data-i18n="avatarLabel">头像</label>
+                <label for="avatarInput" data-i18n="avatarLabel">头像</label>
                 <div class="avatar-box">
                   <img src="../assets/avatar.svg" alt="avatar" id="avatarPreview" />
                   <input type="file" id="avatarInput" accept="image/*" />
@@ -86,7 +61,7 @@
               </div>
 
               <div class="settings-item">
-                <label data-i18n="signatureLabel">签名</label>
+                <label for="signatureInput" data-i18n="signatureLabel">签名</label>
                 <textarea id="signatureInput" placeholder="写一句学习目标或鼓励自己的话" data-i18n-placeholder="signaturePlaceholder"></textarea>
               </div>
             </div>
@@ -98,10 +73,10 @@
 
             <div class="settings-grid">
               <div class="settings-item">
-                <label data-i18n="passwordLabel">修改密码</label>
-                <input type="password" id="passwordOld" placeholder="当前密码" data-i18n-placeholder="passwordOldPlaceholder" />
-                <input type="password" id="passwordNew" placeholder="新密码" data-i18n-placeholder="passwordNewPlaceholder" />
-                <input type="password" id="passwordConfirm" placeholder="确认新密码" data-i18n-placeholder="passwordConfirmPlaceholder" />
+                <label for="passwordOld" data-i18n="passwordLabel">修改密码</label>
+                <input type="password" id="passwordOld" autocomplete="current-password" placeholder="当前密码" data-i18n-placeholder="passwordOldPlaceholder" />
+                <input type="password" id="passwordNew" autocomplete="new-password" placeholder="新密码" data-i18n-placeholder="passwordNewPlaceholder" />
+                <input type="password" id="passwordConfirm" autocomplete="new-password" placeholder="确认新密码" data-i18n-placeholder="passwordConfirmPlaceholder" />
               </div>
             </div>
           </div>
@@ -112,7 +87,7 @@
 
             <div class="settings-grid">
               <div class="settings-item">
-                <label data-i18n="languageLabel">界面语言</label>
+                <label for="languageSelect" data-i18n="languageLabel">界面语言</label>
                 <select id="languageSelect">
                   <option value="zh" data-i18n="languageZh">简体中文</option>
                   <option value="en" data-i18n="languageEn">English</option>

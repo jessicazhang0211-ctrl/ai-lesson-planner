@@ -2,7 +2,6 @@ from flask import Blueprint, request, Response, make_response, g
 from flask import current_app
 from app.utils.response import ok, err
 from app.utils.auth import token_required
-from app.utils.auth import decode_token
 from app.extensions import db
 from app.models.classroom import Classroom, Student
 from app.models.resource_publish import ResourcePublish
@@ -57,30 +56,3 @@ def _debug_headers_allowed():
         pass
     v = (request.args.get('debug_headers') or '').lower()
     return v in ('1', 'true', 'yes')
-
-
-def _get_uid():
-    uid = (request.headers.get("X-User-Id") or "").strip()
-    try:
-        if uid:
-            return int(uid)
-    except ValueError:
-        pass
-
-    auth = request.headers.get("Authorization", "")
-    token = None
-    if auth and auth.lower().startswith("bearer "):
-        token = auth.split(None, 1)[1]
-    else:
-        token = request.headers.get("X-Access-Token") or request.args.get("token")
-
-    if not token:
-        return None
-    try:
-        payload = decode_token(token)
-        return int(payload.get("user_id", 0) or 0) or None
-    except Exception:
-        return None
-
-
-

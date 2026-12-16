@@ -526,47 +526,45 @@ def review_score(submission_id: int):
     if not user_id:
         return err("missing user", http_status=401)
 
-    submission = ExerciseSubmission.query.get(submission_id)
+    submission = db.session.get(ExerciseSubmission, submission_id)
     if not submission:
         return err("submission not found", http_status=404)
 
-    pub = ResourcePublish.query.get(submission.publish_id)
+    pub = db.session.get(ResourcePublish, submission.publish_id)
     if not pub or pub.created_by != user_id:
         return err("not allowed", http_status=403)
+    if pub.revoked or submission.status not in ("pending_review", "graded"):
+        return err("only submitted work on an active assignment can be graded", http_status=409)
 
-    data = request.get_json(silent=True) or {}
-    scores = data.get("scores") or {}
-    teacher_comment = data.get("teacher_comment") or ""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or not isinstance(data.get("scores"), dict):
+        return err("scores must be an object keyed by question ID", http_status=400)
+    scores = data["scores"]
+    teacher_comment = data.get("teacher_comment", submission.teacher_comment or "")
+    if not isinstance(teacher_comment, str):
+        return err("invalid teacher_comment", http_status=400)
 
-    exercise = Exercise.query.get(pub.resource_id)
+    exercise = db.session.get(Exercise, pub.resource_id)
     structured = _resolve_exercise_structured(exercise)
     if not exercise or not structured:
         return err("exercise format not supported", http_status=400)
 
-    max_scores = {}
-    subjective_ids = set()
-    for q in structured.get("questions", []):
-        qid = q.get("id")
-        if not qid:
-            continue
-        qtype = (q.get("type") or "").lower()
-        if qtype in ("short", "essay"):
-            subjective_ids.add(qid)
-            try:
-                max_scores[qid] = int(q.get("score") or 0)
-            except Exception:
-                max_scores[qid] = 0
+    max_scores = {
+        q["id"]: q["score"] for q in structured["questions"] if q["type"] in ("short", "essay")
+    }
+    if not max_scores.keys() <= scores.keys():
+        return err("score every subjective question before submitting", http_status=400)
 
     teacher_detail = {}
     teacher_score = 0
-    for qid, raw_score in scores.items():
-        if qid not in subjective_ids:
-            continue
+    for qid, max_s in max_scores.items():
+        raw_score = scores[qid]
+        if isinstance(raw_score, bool) or (isinstance(raw_score, float) and not raw_score.is_integer()):
+            return err("invalid teacher_score", http_status=400)
         try:
             score = int(raw_score)
-        except Exception:
+        except (TypeError, ValueError, OverflowError):
             return err("invalid teacher_score", http_status=400)
-        max_s = max_scores.get(qid, 0)
         if score < 0 or score > max_s:
             return err("invalid teacher_score", http_status=400)
         teacher_detail[qid] = {"score": score}

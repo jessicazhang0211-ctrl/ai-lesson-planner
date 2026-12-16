@@ -54,7 +54,7 @@ export async function apiRequest(path, options = {}) {
   const ok = response.ok && (payload.code === undefined || payload.code === 0);
 
   if (!ok) {
-    if (response.status === 401) clearAuthStorage();
+    if (auth && response.status === 401) clearAuthStorage();
     throw new ApiError(payload.message || response.statusText || "Request failed", response.status, payload);
   }
 

@@ -1,5 +1,5 @@
 from .shared import *
-from .shared import _get_uid, _gen_code
+from .shared import _gen_code
 from app.models.user import User
 from app.models.exercise import Exercise
 from app.models.exercise_submission import ExerciseSubmission
@@ -7,7 +7,9 @@ from app.models.student_profile import StudentProfile
 from app.config import Config
 from app.services.ai_service import ai_service
 from app.utils.json_handlers import extract_json
+from app.utils.auth import validate_password_strength
 import json
+import secrets
 
 
 # In-process cache: recompute AI advice only when score signature changes.
@@ -207,10 +209,9 @@ def _build_teacher_advice(weak_topics, class_rows, overview, lang="zh"):
     return fallback
 
 @bp.route("/", methods=["GET"])
+@token_required
 def list_classes():
-    uid = _get_uid()
-    if not uid:
-        return err("missing X-User-Id", http_status=401)
+    uid = g.current_user_id
 
     status = request.args.get('status')  # optional filter
     q = Classroom.query.filter_by(created_by=uid)
@@ -546,12 +547,9 @@ def teacher_overview():
 
 
 @bp.route("/", methods=["POST"])
+@token_required
 def create_class():
-    uid = _get_uid()
-    if not uid:
-        return err("missing X-User-Id", http_status=401)
-    if not User.query.get(uid):
-        return err("invalid user", http_status=401)
+    uid = g.current_user_id
 
     data = request.get_json(silent=True) or {}
     name = (data.get('name') or '').strip()
@@ -575,11 +573,10 @@ def create_class():
 
 
 @bp.route('/<int:cid>', methods=['GET'])
+@token_required
 def get_class(cid: int):
-    uid = _get_uid()
-    if not uid:
-        return err('missing X-User-Id', http_status=401)
-    c = Classroom.query.get(cid)
+    uid = g.current_user_id
+    c = db.session.get(Classroom, cid)
     if not c or c.created_by != uid:
         return err('class not found', http_status=404)
 
@@ -616,11 +613,10 @@ def get_class(cid: int):
 
 
 @bp.route('/<int:cid>/stats/basic', methods=['GET'])
+@token_required
 def class_stats_basic(cid: int):
-    uid = _get_uid()
-    if not uid:
-        return err('missing X-User-Id', http_status=401)
-    c = Classroom.query.get(cid)
+    uid = g.current_user_id
+    c = db.session.get(Classroom, cid)
     if not c or c.created_by != uid:
         return err('class not found', http_status=404)
 
@@ -645,11 +641,10 @@ def class_stats_basic(cid: int):
 
 
 @bp.route('/<int:cid>', methods=['PATCH'])
+@token_required
 def update_class(cid: int):
-    uid = _get_uid()
-    if not uid:
-        return err('missing X-User-Id', http_status=401)
-    c = Classroom.query.get(cid)
+    uid = g.current_user_id
+    c = db.session.get(Classroom, cid)
     if not c or c.created_by != uid:
         return err('class not found', http_status=404)
 
@@ -666,11 +661,10 @@ def update_class(cid: int):
 
 
 @bp.route('/<int:cid>/archive', methods=['POST'])
+@token_required
 def archive_class(cid: int):
-    uid = _get_uid()
-    if not uid:
-        return err('missing X-User-Id', http_status=401)
-    c = Classroom.query.get(cid)
+    uid = g.current_user_id
+    c = db.session.get(Classroom, cid)
     if not c or c.created_by != uid:
         return err('class not found', http_status=404)
     data = request.get_json(silent=True) or {}
@@ -684,11 +678,10 @@ def archive_class(cid: int):
 
 
 @bp.route('/<int:cid>', methods=['DELETE'])
+@token_required
 def delete_class(cid: int):
-    uid = _get_uid()
-    if not uid:
-        return err('missing X-User-Id', http_status=401)
-    c = Classroom.query.get(cid)
+    uid = g.current_user_id
+    c = db.session.get(Classroom, cid)
     if not c or c.created_by != uid:
         return err('class not found', http_status=404)
     db.session.delete(c)
@@ -698,11 +691,10 @@ def delete_class(cid: int):
 
 # Students
 @bp.route('/<int:cid>/students', methods=['POST'])
+@token_required
 def add_student(cid: int):
-    uid = _get_uid()
-    if not uid:
-        return err('missing X-User-Id', http_status=401)
-    c = Classroom.query.get(cid)
+    uid = g.current_user_id
+    c = db.session.get(Classroom, cid)
     if not c or c.created_by != uid:
         return err('class not found', http_status=404)
     data = request.get_json(silent=True) or {}
@@ -759,14 +751,13 @@ def join_by_code():
 
 
 @bp.route('/<int:cid>/students/<int:sid>', methods=['PATCH'])
+@token_required
 def update_student(cid: int, sid: int):
-    uid = _get_uid()
-    if not uid:
-        return err('missing X-User-Id', http_status=401)
-    c = Classroom.query.get(cid)
+    uid = g.current_user_id
+    c = db.session.get(Classroom, cid)
     if not c or c.created_by != uid:
         return err('class not found', http_status=404)
-    s = Student.query.get(sid)
+    s = db.session.get(Student, sid)
     if not s or s.class_id != cid:
         return err('student not found', http_status=404)
     data = request.get_json(silent=True) or {}
@@ -778,14 +769,13 @@ def update_student(cid: int, sid: int):
 
 
 @bp.route('/<int:cid>/students/<int:sid>', methods=['DELETE'])
+@token_required
 def delete_student(cid: int, sid: int):
-    uid = _get_uid()
-    if not uid:
-        return err('missing X-User-Id', http_status=401)
-    c = Classroom.query.get(cid)
+    uid = g.current_user_id
+    c = db.session.get(Classroom, cid)
     if not c or c.created_by != uid:
         return err('class not found', http_status=404)
-    s = Student.query.get(sid)
+    s = db.session.get(Student, sid)
     if not s or s.class_id != cid:
         return err('student not found', http_status=404)
     try:
@@ -818,52 +808,63 @@ def delete_student(cid: int, sid: int):
 
 
 @bp.route('/<int:cid>/students/<int:sid>', methods=['GET'])
+@token_required
 def get_student(cid: int, sid: int):
-    uid = _get_uid()
-    if not uid:
-        return err('missing X-User-Id', http_status=401)
-    c = Classroom.query.get(cid)
+    uid = g.current_user_id
+    c = db.session.get(Classroom, cid)
     if not c or c.created_by != uid:
         return err('class not found', http_status=404)
-    s = Student.query.get(sid)
+    s = db.session.get(Student, sid)
     if not s or s.class_id != cid:
         return err('student not found', http_status=404)
     return ok(s.to_dict())
 
 
-def _gen_temp_password(n=8):
-    return ''.join(random.choices(string.ascii_letters + string.digits, k=n))
+def _gen_temp_password():
+    alphabet = string.ascii_letters + string.digits + "!@#$%+-_"
+    while True:
+        password = ''.join(secrets.choice(alphabet) for _ in range(18))
+        if validate_password_strength(password)[0]:
+            return password
 
 
 @bp.route('/<int:cid>/students/<int:sid>/reset-password', methods=['POST'])
+@token_required
 def reset_student_password(cid: int, sid: int):
-    """Demo endpoint: generate a temporary password for the student and return it.
-    In a real system this would integrate with the auth/user table and send via SMS/email.
-    """
-    uid = _get_uid()
-    if not uid:
-        return err('missing X-User-Id', http_status=401)
-    c = Classroom.query.get(cid)
+    uid = g.current_user_id
+    c = db.session.get(Classroom, cid)
     if not c or c.created_by != uid:
         return err('class not found', http_status=404)
-    s = Student.query.get(sid)
+    s = db.session.get(Student, sid)
     if not s or s.class_id != cid:
         return err('student not found', http_status=404)
 
-    newpwd = _gen_temp_password(8)
-    # Note: Student model doesn't store passwords. This is a demo-only response.
-    return ok({'new_password': newpwd}, 'password reset (demo)')
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or data.get('confirm_reset') is not True:
+        return err('confirm password reset first', http_status=400)
+
+    # A roster entry added manually may have no login account yet.
+    users = (User.query.join(StudentProfile, StudentProfile.user_id == User.id)
+             .filter(StudentProfile.class_id == cid, StudentProfile.student_id == sid)
+             .limit(2).all())
+    if len(users) != 1:
+        return err('student account not linked', http_status=409)
+    newpwd = _gen_temp_password()
+    users[0].set_password(newpwd)
+    db.session.commit()
+    response = ok({'new_password': newpwd}, 'password reset')
+    response.headers['Cache-Control'] = 'no-store'
+    return response
 
 
 @bp.route('/<int:cid>/students/<int:sid>/status', methods=['POST'])
+@token_required
 def set_student_status(cid: int, sid: int):
-    uid = _get_uid()
-    if not uid:
-        return err('missing X-User-Id', http_status=401)
-    c = Classroom.query.get(cid)
+    uid = g.current_user_id
+    c = db.session.get(Classroom, cid)
     if not c or c.created_by != uid:
         return err('class not found', http_status=404)
-    s = Student.query.get(sid)
+    s = db.session.get(Student, sid)
     if not s or s.class_id != cid:
         return err('student not found', http_status=404)
     data = request.get_json(silent=True) or {}
@@ -879,11 +880,10 @@ def set_student_status(cid: int, sid: int):
 
 
 @bp.route('/<int:cid>/reset-code', methods=['POST'])
+@token_required
 def reset_class_code(cid: int):
-    uid = _get_uid()
-    if not uid:
-        return err('missing X-User-Id', http_status=401)
-    c = Classroom.query.get(cid)
+    uid = g.current_user_id
+    c = db.session.get(Classroom, cid)
     if not c or c.created_by != uid:
         return err('class not found', http_status=404)
     c.code = _gen_code(6)

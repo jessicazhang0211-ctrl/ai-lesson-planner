@@ -143,8 +143,10 @@ let currentView = "profile";
 const API_BASE = "";
 
 function authHeaders() {
-  const u = JSON.parse(localStorage.getItem("login_user") || "{}");
-  return { "Content-Type": "application/json", "X-User-Id": u.id || u.user_id || "" };
+  return {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${localStorage.getItem("auth_token") || ""}`
+  };
 }
 
 async function apiGetMe() {
@@ -167,6 +169,19 @@ async function apiPatchMe(patch) {
 async function loadMe() {
   const r = await apiGetMe();
   me = r.data;
+  updateHeader();
+}
+
+function updateHeader() {
+  const cached = JSON.parse(localStorage.getItem("login_user") || "{}");
+  localStorage.setItem("login_user", JSON.stringify({ ...cached, id: me.id, nickname: me.nickname, name: me.name, email: me.email }));
+  document.querySelector(".username").textContent = me.nickname || me.name || me.email || "Teacher";
+}
+
+function displayGender(value) {
+  if (["男", "male"].includes(value)) return t("male");
+  if (["女", "female"].includes(value)) return t("female");
+  return t("unset");
 }
 
 function maskPhone(phone) {
@@ -186,8 +201,6 @@ function setTexts() {
     el.textContent = t(k);
   });
 
-  const appName = document.getElementById("appName");
-  if (appName) appName.textContent = getLocale() === "zh" ? "AI 辅助备课系统" : "AI Lesson Planner";
 }
 
 // ========== helpers for editable rows ==========
@@ -219,17 +232,8 @@ function rowBase(key, label, valueHtml, editable = true) {
 }
 
 function rowSelect(key, label, valueHtml, options) {
-  return `
-    <div class="row-item" data-row="${key}">
-      <div class="row-left">
-        <div class="row-label">${label}</div>
-        <div class="row-value" data-value>${valueHtml}</div>
-      </div>
-      <div class="row-actions">
-        <a href="#" class="edit-link" data-action="edit">${t("edit")}</a>
-      </div>
-    </div>
-  `;
+  const choices = options.map(value => `<option value="${escapeHtml(value)}"></option>`).join("");
+  return rowBase(key, label, valueHtml) + `<datalist id="choices-${key}">${choices}</datalist>`;
 }
 
 // ========== panels ==========
@@ -241,17 +245,17 @@ function renderProfilePanel(panel) {
 
     <div class="profile-head">
       <div class="profile-meta">
-        <img class="profile-avatar" src="${me?.avatar_url || "../assets/avatar.svg"}" alt="avatar">
+        <img class="profile-avatar" src="${escapeHtml(me?.avatar_url || "../assets/avatar.svg")}" alt="">
         <div>
           <div class="profile-name">${escapeHtml(nickname)}</div>
-          <div class="profile-sub">${t("phone")}：${maskPhone(me?.phone)}</div>
+          <div class="profile-sub">${t("phone")}：${escapeHtml(maskPhone(me?.phone))}</div>
         </div>
       </div>
     </div>
 
     ${rowBase("nickname", t("nickname"), escapeHtml(me?.nickname || "—"))}
     ${rowBase("id", t("userId"), escapeHtml(me?.id || "—"), false)}
-    ${rowBase("gender", t("gender"), escapeHtml(me?.gender || t("unset")))}
+    ${rowBase("gender", t("gender"), displayGender(me?.gender))}
     ${rowBase("phone", t("phone"), escapeHtml(me?.phone || "—"))}
     ${rowBase("email", t("email"), escapeHtml(me?.email || "—"))}
     ${rowBase("bio", t("bio"), escapeHtml(me?.bio || "—"))}
@@ -294,16 +298,16 @@ function renderAccountPanel(panel) {
     <div class="panel-desc">${t("panelAccountDesc")}</div>
 
     <div class="field">
-      <label>${t("currentPassword")}</label>
-      <input id="curPwd" type="password" placeholder="••••••••" />
+      <label for="curPwd">${t("currentPassword")}</label>
+      <input id="curPwd" type="password" autocomplete="current-password" placeholder="••••••••" />
     </div>
     <div class="field">
-      <label>${t("newPassword")}</label>
-      <input id="newPwd" type="password" placeholder="••••••••" />
+      <label for="newPwd">${t("newPassword")}</label>
+      <input id="newPwd" type="password" autocomplete="new-password" placeholder="••••••••" />
     </div>
     <div class="field">
-      <label>${t("confirmPassword")}</label>
-      <input id="confirmPwd" type="password" placeholder="••••••••" />
+      <label for="confirmPwd">${t("confirmPassword")}</label>
+      <input id="confirmPwd" type="password" autocomplete="new-password" placeholder="••••••••" />
     </div>
 
     <div class="panel-actions">
@@ -354,7 +358,7 @@ function renderLanguagePanel(panel) {
     <div class="panel-desc">${t("panelLanguageDesc")}</div>
 
     <div class="field">
-      <label>${t("language")}</label>
+      <label for="langSelect">${t("language")}</label>
       <select id="langSelect" style="height:38px;border:1px solid #e5e6eb;border-radius:8px;padding:0 10px;">
         <option value="zh">${t("chinese")}</option>
         <option value="en">${t("english")}</option>
@@ -389,7 +393,7 @@ function renderFontPanel(panel) {
     <div class="panel-desc">${t("panelFontDesc")}</div>
 
     <div class="field">
-      <label>${t("font")}</label>
+      <label for="fontSelect">${t("font")}</label>
       <select id="fontSelect" style="height:38px;border:1px solid #e5e6eb;border-radius:8px;padding:0 10px;">
         <option value="small">${t("small")}</option>
         <option value="medium">${t("medium")}</option>
@@ -440,58 +444,12 @@ function enterEditMode(row) {
     editorHtml = `
       <select class="inline-select" data-editor>
         <option value="">${t("unset")}</option>
-        <option value="${t("male")}">${t("male")}</option>
-        <option value="${t("female")}">${t("female")}</option>
+        <option value="male">${t("male")}</option>
+        <option value="female">${t("female")}</option>
       </select>
     `;
-  } else if (key === "school") {
-    editorHtml = `
-      <select class="inline-select" data-editor>
-        <option value="">—</option>
-        <option value="清华大学">清华大学</option>
-        <option value="北京大学">北京大学</option>
-        <option value="复旦大学">复旦大学</option>
-        <option value="上海交通大学">上海交通大学</option>
-        <option value="浙江大学">浙江大学</option>
-        <option value="南京大学">南京大学</option>
-        <option value="中国科学技术大学">中国科学技术大学</option>
-        <option value="哈尔滨工业大学">哈尔滨工业大学</option>
-        <option value="西安交通大学">西安交通大学</option>
-        <option value="同济大学">同济大学</option>
-      </select>
-    `;
-  } else if (key === "major") {
-    editorHtml = `
-      <select class="inline-select" data-editor>
-        <option value="">—</option>
-        <option value="计算机科学">计算机科学</option>
-        <option value="教育学">教育学</option>
-        <option value="数学">数学</option>
-        <option value="物理">物理</option>
-        <option value="化学">化学</option>
-        <option value="生物">生物</option>
-        <option value="历史">历史</option>
-        <option value="地理">地理</option>
-        <option value="语文">语文</option>
-        <option value="英语">英语</option>
-      </select>
-    `;
-  } else if (key === "job_title") {
-    editorHtml = `
-      <select class="inline-select" data-editor>
-        <option value="">—</option>
-        <option value="教师">教师</option>
-        <option value="教授">教授</option>
-        <option value="讲师">讲师</option>
-        <option value="助教">助教</option>
-        <option value="班主任">班主任</option>
-        <option value="教研员">教研员</option>
-        <option value="校长">校长</option>
-        <option value="副校长">副校长</option>
-        <option value="主任">主任</option>
-        <option value="副主任">副主任</option>
-      </select>
-    `;
+  } else if (["school", "major", "job_title"].includes(key)) {
+    editorHtml = `<input class="inline-input" list="choices-${key}" maxlength="128" data-editor>`;
   } else if (key === "bio") {
     editorHtml = `<textarea class="inline-textarea" data-editor></textarea>`;
   } else {
@@ -500,7 +458,11 @@ function enterEditMode(row) {
 
   valueEl.innerHTML = editorHtml;
   const editor = row.querySelector("[data-editor]");
-  editor.value = oldValue;
+  editor.value = key === "gender" ? ({ "男": "male", "女": "female" }[oldValue] || oldValue) : oldValue;
+  editor.setAttribute("aria-label", row.querySelector(".row-label").textContent);
+  const limit = { bio: 500, nickname: 64, email: 120, phone: 32 }[key];
+  if (limit) editor.maxLength = limit;
+  editor.focus();
 
   actions.innerHTML = `
     <a href="#" class="edit-link" data-action="save">${t("save")}</a>
@@ -528,6 +490,7 @@ function enterEditMode(row) {
     try {
       const r = await apiPatchMe({ [key]: newVal });
       me = r.data.user;
+      updateHeader();
       rerenderCurrent();
       alert(t("saveOk"));
     } catch (err) {
@@ -579,6 +542,5 @@ document.addEventListener("DOMContentLoaded", async () => {
     me = {}; // 设置为空对象以显示默认内容
   }
 
-  currentView = "profile";
   rerenderCurrent();
 });

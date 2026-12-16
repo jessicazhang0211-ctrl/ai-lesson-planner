@@ -1,14 +1,13 @@
 from .shared import *
-from .shared import _get_uid, _normalize_header, _find_header_row, _debug_headers_allowed
+from .shared import _normalize_header, _find_header_row, _debug_headers_allowed
 from app.models.user import User
 from app.models.student_profile import StudentProfile
 
 @bp.route('/<int:cid>/export', methods=['GET'])
+@token_required
 def export_class(cid: int):
-    uid = _get_uid()
-    if not uid:
-        return err('missing X-User-Id', http_status=401)
-    c = Classroom.query.get(cid)
+    uid = g.current_user_id
+    c = db.session.get(Classroom, cid)
     if not c or c.created_by != uid:
         return err('class not found', http_status=404)
 
@@ -59,14 +58,13 @@ def export_class(cid: int):
 
 
 @bp.route('/<int:cid>/import', methods=['POST'])
+@token_required
 def import_students(cid: int):
     """Accepts JSON body with {'students': [...]} or raw CSV in request data or form field 'csv'.
     Matching is attempted by stu_id (when provided) to update existing students; otherwise new students are created.
     """
-    uid = _get_uid()
-    if not uid:
-        return err('missing X-User-Id', http_status=401)
-    c = Classroom.query.get(cid)
+    uid = g.current_user_id
+    c = db.session.get(Classroom, cid)
     if not c or c.created_by != uid:
         return err('class not found', http_status=404)
 

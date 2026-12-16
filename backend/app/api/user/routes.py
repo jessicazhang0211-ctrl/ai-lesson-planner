@@ -1,33 +1,19 @@
 # app/api/user/routes.py
-from flask import Blueprint, request
+from flask import Blueprint, request, g
 from app.extensions import db
 from app.models.user import User
 from app.utils.response import ok, err
-from app.utils.auth import validate_password_strength
+from app.utils.auth import token_required, validate_password_strength
 
 bp = Blueprint("user", __name__, url_prefix="/api/user")
 
-def get_uid() -> int | None:
-    uid = (request.headers.get("X-User-Id") or "").strip()
-    if not uid:
-        return None
-    try:
-        return int(uid)
-    except ValueError:
-        return None
-
 @bp.route("/me", methods=["GET", "OPTIONS"])
+@token_required
 def get_me():
     if request.method == "OPTIONS":
         return "", 204
 
-    uid = get_uid()
-    if not uid:
-        return err("missing X-User-Id", http_status=401)
-
-    user = User.query.get(uid)
-    if not user:
-        return err("user not found", http_status=404)
+    user = g.current_user
 
     return ok({
         "id": user.id,
@@ -44,19 +30,15 @@ def get_me():
     })
 
 @bp.route("/me", methods=["PATCH", "OPTIONS"])
+@token_required
 def update_me():
     if request.method == "OPTIONS":
         return "", 204
 
-    uid = get_uid()
-    if not uid:
-        return err("missing X-User-Id", http_status=401)
-
-    user = User.query.get(uid)
-    if not user:
-        return err("user not found", http_status=404)
-
-    payload = request.get_json(silent=True) or {}
+    user = g.current_user
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return err("expected a JSON object", http_status=400)
 
     allowed = {
         "nickname", "gender", "bio", "phone",
@@ -67,10 +49,12 @@ def update_me():
     if not updates:
         return err("no valid fields", http_status=400)
 
-    if "gender" in updates:
-        g = (updates["gender"] or "").strip()
-        if g and g not in ["male", "female", "男", "女"]:
-            return err("invalid gender", http_status=400)
+    for field, value in updates.items():
+        if value is not None and (not isinstance(value, str) or len(value) > User.__table__.columns[field].type.length):
+            return err(f"invalid {field}", http_status=400)
+    gender = (updates.get("gender") or "").strip()
+    if gender and gender not in ["male", "female", "男", "女"]:
+        return err("invalid gender", http_status=400)
 
     for k, v in updates.items():
         setattr(user, k, v)
@@ -94,19 +78,16 @@ def update_me():
     }, "updated")
 
 @bp.route("/change-password", methods=["POST", "OPTIONS"])
+@token_required
 def change_password():
     if request.method == "OPTIONS":
         return "", 204
 
-    uid = get_uid()
-    if not uid:
-        return err("missing X-User-Id", http_status=401)
-
-    user = User.query.get(uid)
-    if not user:
-        return err("user not found", http_status=404)
+    user = g.current_user
 
     data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict) or not all(isinstance(data.get(k), str) for k in ("current_password", "new_password")):
+        return err("missing fields", http_status=400)
     current_password = (data.get("current_password") or "").strip()
     new_password = (data.get("new_password") or "").strip()
 

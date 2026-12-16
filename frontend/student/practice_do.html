@@ -8,34 +8,9 @@
 </head>
 <body>
 
-<header class="topbar">
-  <div class="topbar-left" onclick="goHome()">
-    <img src="../assets/logo.png" class="logo" alt="logo" />
-    <span class="system-name" id="appName" data-i18n="appName">AI 辅助备课系统</span>
-  </div>
-
-  <div class="topbar-right" onclick="toggleUserMenu()">
-    <span class="username" id="studentName">Student</span>
-    <img src="../assets/avatar.svg" class="avatar" alt="avatar" id="studentAvatar" />
-    <div class="user-menu" id="userMenu">
-      <div class="menu-item" onclick="goSettings()" data-i18n="menuSettings">设置</div>
-      <div class="menu-item logout" onclick="logout()" data-i18n="menuLogout">退出登录</div>
-    </div>
-  </div>
-</header>
-
+<header class="topbar"></header>
 <div class="layout">
-  <aside class="sidebar" id="sidebar">
-    <div class="toggle-btn" onclick="toggleSidebar()">☰</div>
-    <nav class="menu">
-      <a class="menu-item" href="./index.html" data-i18n="navOverview">学习概览</a>
-      <a class="menu-item active" href="./practice.html" data-i18n="navPractice">练习</a>
-      <a class="menu-item" href="./review.html" data-i18n="navReview">复习</a>
-      <a class="menu-item" href="./lessons.html" data-i18n="navLessons">教案资源</a>
-      <a class="menu-item" href="./scores.html" data-i18n="navScores">成绩与学情</a>
-      <a class="menu-item" href="./settings.html" data-i18n="navSettings">设置</a>
-    </nav>
-  </aside>
+  <aside class="sidebar" id="sidebar" data-section="practice"></aside>
 
   <main class="content">
     <section class="card exercise-card">
@@ -48,12 +23,17 @@
           <button class="btn" id="btnBack" data-i18n="btnBack">返回</button>
         </div>
       </div>
+      <div class="answer-progress" hidden>
+        <label for="answerProgress" id="answerCount"></label>
+        <progress id="answerProgress" value="0" max="1"></progress>
+        <button id="nextBlank" class="btn" data-i18n="nextBlank">定位未答题</button>
+      </div>
       <div class="exercise-body" id="exerciseBody"></div>
       <div class="exercise-actions">
-        <button class="btn" id="exerciseSave" data-i18n="btnSave">保存</button>
-        <button class="btn primary" id="exerciseSubmit" data-i18n="btnSubmit">提交</button>
+        <button class="btn" id="exerciseSave" disabled data-i18n="btnSave">保存</button>
+        <button class="btn primary" id="exerciseSubmit" disabled data-i18n="btnSubmit">提交</button>
       </div>
-      <div class="exercise-tip" id="exerciseTip"></div>
+      <div class="exercise-tip" id="exerciseTip" role="status"></div>
     </section>
   </main>
 </div>

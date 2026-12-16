@@ -1,6 +1,5 @@
 let lessonCache = [];
 let selectedLessonId = null;
-let pdfFontLoaded = false;
 
 const lessonPageDict = {
   zh: {
@@ -11,7 +10,7 @@ const lessonPageDict = {
     listTitle: "教案列表",
     listSub: "点击查看详情",
     btnDownloadPdf: "下载 PDF",
-    emptyHint: "选择左侧教案查看详情",
+    emptyHint: "选择教案查看详情",
     defaultTitle: "教案",
     sectionObjectives: "教学目标",
     sectionKeyPoints: "重难点",
@@ -21,8 +20,8 @@ const lessonPageDict = {
     teacherLabel: "教师",
     studentLabel: "学生",
     view: "查看",
-    empty: "(空)",
-    pdfFontError: "PDF 字体加载失败，中文会乱码。请用本地静态服务器打开前端后重试。\n例如：cd frontend && python -m http.server 8000"
+    empty: "暂无教案",
+    pdfFontError: "PDF 导出组件加载失败，请刷新后重试。"
   },
   en: {
     pageTitle: "Lesson Resources · Student",
@@ -32,7 +31,7 @@ const lessonPageDict = {
     listTitle: "Lesson List",
     listSub: "Click to view details",
     btnDownloadPdf: "Download PDF",
-    emptyHint: "Select a lesson on the left to view details",
+    emptyHint: "Select a lesson to view details",
     defaultTitle: "Lesson Plan",
     sectionObjectives: "Learning Objectives",
     sectionKeyPoints: "Key Points",
@@ -42,8 +41,8 @@ const lessonPageDict = {
     teacherLabel: "Teacher",
     studentLabel: "Students",
     view: "View",
-    empty: "(empty)",
-    pdfFontError: "PDF font loading failed. CJK text may be garbled. Please open frontend via a local HTTP server and try again.\nExample: cd frontend && python -m http.server 8000"
+    empty: "No lessons yet",
+    pdfFontError: "Could not load PDF tools. Please refresh and try again."
   }
 };
 
@@ -51,10 +50,7 @@ const i18n = window.I18N || null;
 if (i18n) i18n.registerDict("studentLessons", lessonPageDict);
 
 const PDF_FONT_FAMILY = "SanJiZiHaiSongGBK";
-const PDF_FONT_FILE_NORMAL = "SanJiZiHaiSongGBK-2.ttf";
-const PDF_FONT_FILE_BOLD = "SanJiZiHaiSongGBK-2.ttf";
-const PDF_FONT_URL_NORMAL = "../assets/fonts/SanJiZiHaiSongGBK-2.ttf";
-const PDF_FONT_URL_BOLD = "../assets/fonts/SanJiZiHaiSongGBK-2.ttf";
+
 
 function getLocale() {
   return i18n ? i18n.getLocale() : (localStorage.getItem("locale") || "zh");
@@ -129,9 +125,10 @@ function formatLessonContent(raw, item) {
         lines.push(`${idx + 1}. ${step}`);
         return;
       }
-      const phase = step.phase || `Step ${idx + 1}`;
+      const phase = step.phase || step.title || `Step ${idx + 1}`;
       const mins = step.duration_minutes ? ` (${step.duration_minutes} min)` : "";
       lines.push(`${idx + 1}. ${phase}${mins}`);
+      if (typeof step.content === "string") lines.push(step.content);
       asArray(step.teacher_actions).filter(Boolean).forEach(x => lines.push(`   - ${t("teacherLabel")}: ${x}`));
       asArray(step.student_activities).filter(Boolean).forEach(x => lines.push(`   - ${t("studentLabel")}: ${x}`));
     });
@@ -163,51 +160,6 @@ function formatLessonContent(raw, item) {
   return lines.join("\n").trim();
 }
 
-function getFontCandidates(url) {
-  const baseName = "SanJiZiHaiSongGBK-2.ttf";
-  return [
-    url,
-    `../assets/fonts/${baseName}`,
-    `/assets/fonts/${baseName}`,
-    `/frontend/assets/fonts/${baseName}`
-  ];
-}
-
-async function ensurePdfFontLoaded(doc) {
-  if (pdfFontLoaded) return;
-  const loadFontFile = async (url) => {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error("font load failed");
-    const buffer = await res.arrayBuffer();
-    const bytes = new Uint8Array(buffer);
-    let binary = "";
-    for (let i = 0; i < bytes.length; i += 1) {
-      binary += String.fromCharCode(bytes[i]);
-    }
-    return btoa(binary);
-  };
-
-  const loadByCandidates = async (candidates) => {
-    let lastError = null;
-    for (const u of candidates) {
-      try {
-        return await loadFontFile(u);
-      } catch (e) {
-        lastError = e;
-      }
-    }
-    throw lastError || new Error("font load failed");
-  };
-
-  const normalBase64 = await loadByCandidates(getFontCandidates(PDF_FONT_URL_NORMAL));
-  const boldBase64 = await loadByCandidates(getFontCandidates(PDF_FONT_URL_BOLD));
-  doc.addFileToVFS(PDF_FONT_FILE_NORMAL, normalBase64);
-  doc.addFileToVFS(PDF_FONT_FILE_BOLD, boldBase64);
-  doc.addFont(PDF_FONT_FILE_NORMAL, PDF_FONT_FAMILY, "normal");
-  doc.addFont(PDF_FONT_FILE_BOLD, PDF_FONT_FAMILY, "bold");
-  pdfFontLoaded = true;
-}
-
 async function renderLessons() {
   const box = document.getElementById("lessonList");
   if (!box) return;
@@ -217,7 +169,13 @@ async function renderLessons() {
     const lessons = await apiGet("/api/student/lessons");
     lessonCache = lessons || [];
     if (!lessonCache.length) {
-      box.innerHTML = `<div style="color:#8a8f98;font-size:12px;">${dict.empty}</div>`;
+      selectedLessonId = null;
+      document.getElementById("lessonTitle").textContent = "—";
+      document.getElementById("lessonMeta").textContent = "";
+      document.getElementById("lessonContent").textContent = "";
+      document.getElementById("lessonEmpty").style.display = "flex";
+      document.getElementById("btnDownloadPdf").disabled = true;
+      studentMessage(box, dict.empty);
       return;
     }
     box.innerHTML = lessonCache.map(item => {
@@ -226,10 +184,10 @@ async function renderLessons() {
       return `
         <div class="lesson-item ${active}">
           <div>
-            <div class="lesson-title">${item.title || dict.defaultTitle}</div>
-            <div class="lesson-sub">${meta}</div>
+            <div class="lesson-title">${studentEscape(item.title || dict.defaultTitle)}</div>
+            <div class="lesson-sub">${studentEscape(meta)}</div>
           </div>
-          <button class="btn" data-id="${item.id}">${dict.view}</button>
+          <button class="btn" data-id="${Number(item.id)}">${dict.view}</button>
         </div>
       `;
     }).join("");
@@ -238,14 +196,13 @@ async function renderLessons() {
       btn.addEventListener("click", () => {
         const id = Number(btn.getAttribute("data-id"));
         openLesson(id);
+        if (window.matchMedia("(max-width:900px)").matches) document.querySelector(".lesson-detail").scrollIntoView();
       });
     });
 
-    if (lessonCache.length && !selectedLessonId) {
-      openLesson(lessonCache[0].id);
-    }
+    openLesson(lessonCache.find(item => item.id === selectedLessonId)?.id ?? lessonCache[0].id);
   } catch {
-    box.innerHTML = `<div style="color:#8a8f98;font-size:12px;">${dict.empty}</div>`;
+    studentMessage(box, shellText("loadError"), renderLessons);
   }
 }
 
@@ -265,18 +222,19 @@ function openLesson(id) {
   content.textContent = rendered;
   meta.textContent = item.published_at || item.created_at || "";
   empty.style.display = rendered ? "none" : "flex";
-  renderLessons();
+  content.scrollTop = 0;
+  document.getElementById("btnDownloadPdf").disabled = !rendered;
+  document.querySelectorAll("#lessonList .btn").forEach(button => {
+    button.closest(".lesson-item").classList.toggle("active", Number(button.dataset.id) === id);
+  });
 }
 
 async function downloadLessonPdf() {
   const item = lessonCache.find(x => x.id === selectedLessonId);
   if (!item) return;
-  const jspdf = window.jspdf;
-  if (!jspdf || !jspdf.jsPDF) return;
-  const doc = new jspdf.jsPDF({ unit: "pt", format: "a4" });
+  let doc;
   try {
-    await ensurePdfFontLoaded(doc);
-    doc.setFont(PDF_FONT_FAMILY, "normal");
+    doc = await window.createPlannerPDF();
   } catch {
     const locale = getLocale();
     const dict = lessonPageDict[locale] || lessonPageDict.zh;

@@ -1,5 +1,5 @@
 # app/api/lesson/routes.py
-from flask import Blueprint, request, g
+from flask import Blueprint, request, g, current_app
 from app.utils.response import ok, err
 from app.config import Config
 
@@ -16,7 +16,7 @@ from app.models.assignment_analysis import AssignmentAnalysis
 from app.models.validation_log import ValidationLog
 from app.schemas.lesson_schema import validate_lesson_payload
 from app.utils.auth import token_required
-from app.services.ai_service import ai_service
+from app.services.ai_service import ai_service, GenerationError
 from app.services.math_rule_service import (
     build_retrieval_context_block,
     generate_math_tooling_bundle,
@@ -1016,7 +1016,7 @@ def _clean_json_with_llm(raw_text: str) -> str:
         "Input text:\n"
         f"{raw_text}"
     )
-    return ai_service.generate_lesson_text(prompt, max_completion_tokens=4000)
+    return ai_service.generate_lesson_text(prompt, max_completion_tokens=4000, json_output=True)
 
 
 def _create_generation_log(
@@ -1364,16 +1364,18 @@ def generate_lesson():
         return "", 204
 
     data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict) or not isinstance(data.get("topic"), str) or not data["topic"].strip():
+        return err("topic is required", http_status=400)
     grade = data.get("grade", "")
     subject = data.get("subject", "")
-    topic = data.get("topic", "")
+    topic = data["topic"].strip()
     duration = data.get("duration", "")
     lesson_count = data.get("lesson_count", "")
     session_index_raw = data.get("session_index", 0)
     session_total_raw = data.get("session_total", 0)
     session_focus = str(data.get("session_focus") or data.get("progressive_focus") or "").strip()
     source_topic = str(data.get("source_topic") or "").strip()
-    lang = (data.get("lang") or "zh").strip().lower()
+    lang = str(data.get("lang") or "zh").strip().lower()
     objectives = data.get("objectives", "")
     key_points = data.get("key_points", "")
     activities = data.get("activities", "")
@@ -1392,16 +1394,19 @@ def generate_lesson():
     include_tool_generated_examples = bool(data.get("include_tool_generated_examples", False))
     include_geometry_figure = bool(data.get("include_geometry_figure", False))
     math_difficulty = str(data.get("math_difficulty", "basic") or "basic").strip().lower()
-    workflow_id = int(data.get("workflow_id") or 0)
-    workflow_step = int(data.get("workflow_step") or 1)
-    class_id = int(data.get("class_id") or 0)
+    try:
+        workflow_id = int(data.get("workflow_id") or 0)
+        workflow_step = int(data.get("workflow_step") or 1)
+        class_id = int(data.get("class_id") or 0)
+    except (TypeError, ValueError, OverflowError):
+        return err("Invalid workflow or class identifier", http_status=400)
     include_review_feedback = bool(data.get("include_review_feedback", False))
     jurisdiction = str(data.get("jurisdiction") or "").strip()
     locale = str(data.get("locale") or "").strip()
     thesis_mode = data.get("thesis_mode")
 
-    if not topic:
-        return err("topic is required", http_status=400)
+    if len(topic) > 255:
+        return err("Topic must be at most 255 characters", http_status=400)
 
     try:
         session_index = int(session_index_raw or 0)
@@ -1453,7 +1458,7 @@ def generate_lesson():
     created_by = int(getattr(g, "current_user_id", 0) or 0)
 
     prompt_json_zh = f"""
-你是一名小学数学教案编写专家。
+你是一名中小学教案编写专家，按输入的学科与年级设计课程，使用该学科的教学方法和术语。
 请只输出一个 JSON 对象，不要输出任何解释或 Markdown 代码块。
 
 输入信息：
@@ -1472,14 +1477,15 @@ def generate_lesson():
 - steps: [{{"title": string, "content": string}}]
 - exercises: [{{"question": string, "answer": string}}]
 - anticipated_misconceptions: [{{"issue": string, "response": string}}]
-- assessment_for_learning: object（含提问/观察/练习证据等）
+- assessment_for_learning: object（含 informal_questioning、live_visual_checks、observation、worksheet_evidence、spoken_reasoning，各项用具体的中文句子描述如何判断掌握、如何跟进）
+- homework: {{ "main_task": string, "written_reflection": string, "extension": string }}（给出与本课相关的具体任务）
 - resources_summary: string[]
 - external_resources: [{{"title": string, "description": string, "suggested_use": string}}]
 
 硬性要求：
 1) 顶层必须是 JSON 对象。
 2) 不允许返回 JSON 之外的文本。
-3) objectives 至少 3 条；steps 至少 5 条；exercises 至少 6 条。
+3) 至少 3 条目标、5 个教学环节、6 道习题。环节标题注明分钟数，总时长应与输入一致，内容包含教师引导、学生活动和检查学习效果的方法。
 4) 禁止输出“暂无/N/A/待补充”等占位词，所有字段需给出具体可用内容。
 5) 纠正策略必须具体：每条 anticipated_misconceptions 的 response 要写清教师话术、操作步骤与示例对比，不允许泛泛“及时反馈”。
 6) 活动梯度必须完整：teacher-led → paired → guided individual → independent；在 guided_practice 中加入“示范-跟做-独立尝试”的交接环节。
@@ -1527,7 +1533,7 @@ Hard requirements:
 """
 
     prompt_text_zh = f"""
-你是一名小学数学教案编写专家。请输出可直接上课使用的完整教案正文（纯文本，不要 Markdown 代码块）。
+你是一名中小学教案编写专家。请按输入的学科和年级输出可直接上课使用的完整教案正文（纯文本，不要 Markdown 代码块）。
 
 输入信息：
 - 年级：{grade}
@@ -1555,7 +1561,7 @@ Hard requirements:
 """
 
     prompt_text_en = f"""
-You are an expert primary-math lesson planner. Return classroom-ready lesson text only (no markdown code block).
+You are an expert lesson planner. Match the specified subject and grade. Return classroom-ready lesson text only (no markdown code block).
 
 Input:
 - Grade: {grade}
@@ -1850,7 +1856,9 @@ Must include and fully develop:
         if want_json and strict_example_structure:
             effective_max_tokens = max(effective_max_tokens, 12000)
 
-        lesson_plan_raw = ai_service.generate_lesson_text(prompt, max_completion_tokens=effective_max_tokens)
+        lesson_plan_raw = ai_service.generate_lesson_text(
+            prompt, max_completion_tokens=effective_max_tokens, json_output=want_json,
+        )
 
         if want_json:
             extract_result = extract_json_three_stage(lesson_plan_raw, llm_cleaner=_clean_json_with_llm)
@@ -1942,11 +1950,19 @@ Must include and fully develop:
                     )
                     lesson_plan_json["diagram_suggestions"] = build_diagram_suggestions(topic=topic)
 
+            # Keep the general lesson preview complete even when the model only
+            # supplies required fields. Preserve the UK schema's year-group codes.
+            if not thesis_mode:
+                lesson_plan_json.update({
+                    "year_group": grade, "subject": subject, "topic": topic,
+                    "duration_minutes": duration,
+                })
             lesson_plan = json.dumps(lesson_plan_json, ensure_ascii=False, indent=2)
         else:
             lesson_plan = _sanitize_lesson_plan(lesson_plan_raw, grade, subject, topic, lang=lang)
 
         meta = {
+            "generation_model": Config.LESSON_GENERATION_MODEL,
             "topic": topic,
             "grade": grade,
             "subject": subject,
@@ -1997,10 +2013,12 @@ Must include and fully develop:
             "need_review" if need_review else "completed",
         )
 
+        # Attach the log directly to this lesson, including concurrent generations.
+        db.session.flush()
         _create_generation_log(
             created_by=created_by,
             workflow_id=workflow.id if workflow else None,
-            lesson_id=None,
+            lesson_id=lesson.id,
             step_no=workflow_step,
             parse_status=parse_status,
             validation_status=validation_status,
@@ -2010,17 +2028,6 @@ Must include and fully develop:
             extracted_output=lesson_plan_json if want_json else lesson_plan,
             need_review=need_review,
         )
-
-        db.session.flush()
-
-        logs = GenerationLog.query.filter_by(
-            created_by=created_by,
-            workflow_id=(workflow.id if workflow else None),
-            lesson_id=None,
-            step_no=workflow_step,
-        ).order_by(GenerationLog.id.desc()).limit(1).all()
-        if logs:
-            logs[0].lesson_id = lesson.id
 
         if not lesson.root_lesson_id:
             lesson.root_lesson_id = lesson.id
@@ -2040,6 +2047,7 @@ Must include and fully develop:
         db.session.commit()
 
         payload = {
+            "generation_model": Config.LESSON_GENERATION_MODEL,
             "lesson_plan": lesson_plan,
             "lesson_id": lesson.id,
             "workflow_id": workflow.id if workflow else None,
@@ -2060,9 +2068,13 @@ Must include and fully develop:
             if isinstance(tooling_bundle, dict):
                 payload["tool_generated_assets"] = tooling_bundle
         return ok(payload)
-    except Exception as e:
-        print(f"Lesson generation error: {str(e)}")  # 调试日志
-        return err(f"AI 生成失败: {str(e)}", http_status=500)
+    except GenerationError as exc:
+        db.session.rollback()
+        return err(str(exc), http_status=exc.status)
+    except Exception as exc:
+        db.session.rollback()
+        current_app.logger.error("Lesson generation failed (%s)", type(exc).__name__)
+        return err("Lesson generation failed. Please try again." if lang == "en" else "教案生成失败，请稍后重试。", http_status=500)
 
 
 

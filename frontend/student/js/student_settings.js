@@ -1,6 +1,6 @@
 const studentSettingsDict = {
   zh: {
-    pageTitle: "学生设置 · AI 辅助备课系统",
+    pageTitle: "学生设置 · AI Lesson Planner",
     pageHeading: "设置",
     accountSettingsTitle: "账号设置",
     accountSettingsSub: "学生仅可修改头像、签名与登录密码",
@@ -90,23 +90,12 @@ function applyPageI18n() {
   }
 }
 
-function getCurrentUserId() {
-  try {
-    const user = JSON.parse(localStorage.getItem("login_user") || "{}");
-    return user.id || user.user_id || "";
-  } catch {
-    return "";
-  }
-}
-
 async function changePassword(currentPassword, newPassword) {
-  const uid = String(getCurrentUserId() || "");
   const token = localStorage.getItem("auth_token") || "";
   const res = await fetch("/api/user/change-password", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      ...(uid ? { "X-User-Id": uid } : {}),
       ...(token ? { "Authorization": `Bearer ${token}` } : {})
     },
     body: JSON.stringify({
@@ -121,8 +110,8 @@ async function changePassword(currentPassword, newPassword) {
 }
 
 function loadSettings() {
-  const signature = localStorage.getItem("student_signature") || "";
-  const avatar = localStorage.getItem("student_avatar") || "";
+  const signature = localStorage.getItem(studentKey("signature")) || "";
+  const avatar = localStorage.getItem(studentKey("avatar")) || "";
   const signatureInput = document.getElementById("signatureInput");
   const avatarPreview = document.getElementById("avatarPreview");
   if (signatureInput) signatureInput.value = signature;
@@ -150,7 +139,8 @@ function bindSettingsViewSwitch() {
     });
   });
 
-  activateView("profile");
+  const force = new URLSearchParams(location.search).get("force_password") === "1" || localStorage.getItem("must_change_password") === "1";
+  activateView(force ? "account" : "profile");
 }
 
 function bindSettingsEvents() {
@@ -169,7 +159,12 @@ function bindSettingsEvents() {
     const reader = new FileReader();
     reader.onload = () => {
       const url = String(reader.result || "");
-      localStorage.setItem("student_avatar", url);
+      try {
+        localStorage.setItem(studentKey("avatar"), url);
+      } catch {
+        alert(getLocale() === "en" ? "Not enough space. Choose a smaller picture." : "存储空间不足，请选择较小的图片。");
+        return;
+      }
       const preview = document.getElementById("avatarPreview");
       const topAvatar = document.getElementById("studentAvatar");
       if (preview) preview.src = url;
@@ -187,12 +182,14 @@ function bindSettingsEvents() {
 
   document.getElementById("btnSave")?.addEventListener("click", () => {
     const signature = document.getElementById("signatureInput").value.trim();
-    localStorage.setItem("student_signature", signature);
+    localStorage.setItem(studentKey("signature"), signature);
 
     const oldPwd = document.getElementById("passwordOld").value;
     const newPwd = document.getElementById("passwordNew").value;
     const confirmPwd = document.getElementById("passwordConfirm").value;
     const hasPwdInput = oldPwd || newPwd || confirmPwd;
+    const mustChange = localStorage.getItem("must_change_password") === "1";
+    if (mustChange && !hasPwdInput) return alert(t("forcePasswordTip"));
     const saveFlow = async () => {
       if (hasPwdInput) {
         if (!oldPwd) {
@@ -206,12 +203,14 @@ function bindSettingsEvents() {
         try {
           await changePassword(oldPwd, newPwd);
           localStorage.removeItem("must_change_password");
+          for (const id of ["passwordOld", "passwordNew", "passwordConfirm"]) document.getElementById(id).value = "";
         } catch (e) {
           alert(String(e.message || t("pwdChangeFailed")));
           return;
         }
       }
       alert(t("saved"));
+      if (mustChange) location.replace("./index.html");
     };
 
     saveFlow();
@@ -227,6 +226,7 @@ function maybeShowForcePasswordNotice() {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+  requireLogin();
   applySystemSettings();
   loadStudentProfile();
   applyPageI18n();

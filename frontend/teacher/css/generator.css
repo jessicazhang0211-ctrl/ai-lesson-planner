@@ -1,0 +1,97 @@
+.page-head { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 16px; }
+.page-sub { grid-column: 1; }
+.generation-model {
+  grid-column: 2; grid-row: 1 / 3; justify-self: end; margin: 0; align-items: center; gap: 7px;
+  border-color: #dcd9fe; color: #4338bc; background: #f0efff; border-radius: 999px;
+  font-size: .8rem; font-weight: 550; padding: 7px 13px;
+}
+.generation-model::before { content: ""; background: currentColor; width: 7px; height: 7px; flex: none; border-radius: 50%; }
+.lesson-grid, .grid { display: grid; grid-template-columns: clamp(334px, 33%, 454px) minmax(0, 1fr); gap: 20px; align-items: start; }
+.lesson-form, .form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px 12px; align-items: end; }
+.lesson-form > *, .form > * { grid-column: 1 / -1; min-width: 0; }
+.form-row:has(> :is(#grade, #subject, #duration, #lessonCount, #difficulty, #count)) { grid-column: auto; }
+.form-row, .lesson-form .form-row, .form .form-row {
+  display: grid; grid-template-columns: minmax(0, 1fr); border: none; padding: 0; gap: 7px;
+}
+.form-row label { font-size: .82rem; font-weight: 550; color: #424f6c; }
+label[for="topic"]::after { content: " *"; color: #c24160; }
+.form-row input:not([type="checkbox"]), .form-row select, .form-row textarea, #historySearch {
+  height: 40px; width: 100%; border: 1px solid #dce2ef; border-radius: 9px; background: #fff;
+  font: inherit; font-size: .86rem; padding: 0 10px;
+}
+.form-row input[type="file"] { padding-block: 7px; }
+.form-row textarea { min-height: 68px; resize: vertical; padding: 9px 11px; line-height: 1.5; }
+.form-row :is(input,textarea)::placeholder, #historySearch::placeholder { color: #79859d; }
+.lesson-form .form-row.checkbox-row {
+  display: flex; flex-direction: column; align-items: start; padding: 11px 12px; border-radius: 10px; background: var(--bg);
+}
+.checkbox-label, .chip { display: inline-flex; gap: 7px; align-items: center; cursor: pointer; }
+.checkbox-label input { width: 16px; height: 16px; flex: none; }
+.checkbox-hint { margin-left: 23px; }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip { padding: 8px; border: 1px solid var(--line); border-radius: 9px; }
+.chip:has(:checked) { background: var(--primary-weak); border-color: #cac6ff; color: #443acc; }
+.plan-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#exampleBtn { color: var(--primary); border: 0; background: transparent; cursor: pointer; font-size: .82rem; font-weight: 600; }
+#exampleBtn:hover { text-decoration: underline; }
+.lesson-grid .card-title, .grid .card-title { margin: 0; }
+.lesson-options { border-block: 1px solid var(--line); padding-block: 13px; }
+.lesson-options summary { color: var(--ink); font-weight: 600; font-size: .88rem; cursor: pointer; }
+.lesson-options summary::marker { color: var(--primary); }
+.lesson-options .form-row { margin-top: 14px; }
+.lesson-form .actions, .form .actions { display: flex; align-items: center; gap: 20px; margin-top: 0; }
+.actions .primary-link {
+  min-height: 42px; padding: 9px 16px; border-radius: 10px; flex: 1; text-align: center;
+  font-size: .94rem; line-height: 1.5;
+}
+.actions .ghost-link, .link { font-size: .84rem; color: var(--primary); font-weight: 600; text-decoration: none; }
+.ghost-link:hover, .link:hover { text-decoration: underline; }
+.checkbox-hint, .hint { font-size: .78rem; line-height: 1.5; color: var(--muted); }
+.preview, .lesson-preview { scroll-margin-block-start: 12px; }
+.preview-head, .preview-actions, .preview-title-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.preview-head { justify-content: space-between; margin-bottom: 15px; }
+.preview-actions { gap: 6px; }
+.preview-actions .link { padding: 7px 9px; border-radius: 8px; background: #f3f4fd; font-size: .8rem; font-weight: 550; }
+.preview-actions .link:hover { background: #eae9ff; text-decoration: none; }
+.document-wrap { position: relative; }
+.output {
+  border: 1px solid var(--line); border-radius: 12px; min-height: clamp(350px, 55vh, 700px); white-space: pre-wrap;
+  padding: clamp(16px, 2vw, 32px); color: var(--ink); overflow-wrap: anywhere; font-size: .95rem; line-height: 1.95;
+}
+.output:focus { outline: 2px solid #d9d6ff; border-color: var(--primary); }
+.output:has(.generation-progress) { background: #fafbff; }
+.empty {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+  background: #fafbff; border-radius: 12px; position: absolute; inset: 1px; padding: 12px;
+}
+.empty::before { content: ""; width: 155px; height: 88px; background: url("./study.svg") no-repeat center / contain; margin-bottom: 16px; }
+.empty-title { font-weight: 640; margin-bottom: 7px; }
+.empty-sub { color: var(--muted); font-size: .86rem; line-height: 1.5; }
+:is(.lesson-preview, .preview):has(.output:empty:not(:focus)) .preview-actions { visibility: hidden; }
+.history { border-top: 1px solid var(--line); padding-top: 16px; margin-top: 0; }
+.history-head { display: flex; justify-content: space-between; align-items: center; }
+.history-title { font-weight: 650; color: var(--ink); font-size: .9rem; }
+.history-list { margin-top: 12px; display: grid; gap: 9px; grid-template-columns: minmax(0, 1fr); }
+#historySearch { margin-top: 10px; }
+#historyList { overflow-y: auto; max-height: 420px; padding: 2px; }
+.hitem {
+  position: relative; border: 1px solid var(--line); border-radius: 11px; padding: 12px;
+  cursor: pointer; overflow-wrap: anywhere; text-align: left; background: white;
+}
+.hitem:focus-visible { outline-offset: -3px; }
+.hitem:hover { background: var(--bg); }
+.hitem.active { border-color: #c3bfff; background: #f4f4ff; }
+.hitem-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
+.hitem-title { font-size: .88rem; font-weight: 650; color: var(--ink); }
+.hitem-meta, .hitem-sub { font-size: .75rem; color: var(--muted); line-height: 1.5; }
+.hitem-sub { margin-top: 5px; }
+@media (max-width: 980px) {
+  .lesson-grid, .grid { grid-template-columns: minmax(0, 1fr); }
+  .lesson-form, .form { padding-bottom: 16px; }
+  #historyList { max-height: 220px; }
+}
+@media (max-width: 720px) {
+  .page-head { display: block; }
+  .generation-model { margin-top: 12px; }
+  .form-row input:not([type="checkbox"]), .form-row select, .form-row textarea, #historySearch { font-size: 16px; }
+}

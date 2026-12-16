@@ -22,6 +22,13 @@ class User(db.Model):
 
     avatar_url = db.Column(db.String(255), nullable=True)
 
+    @property
+    def is_imported_student(self):
+        # Import assigns this reserved address even when a later roster change
+        # detaches the student's profile. Such accounts cannot become teachers.
+        email = self.email.lower()
+        return email.startswith("student-") and email.endswith("@auto.local")
+
     def set_password(self, password: str) -> None:
         self.password_hash = generate_password_hash(password)
 

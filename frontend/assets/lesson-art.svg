@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 474" fill="none">
+  <defs>
+    <linearGradient id="page"><stop stop-color="#f1f3ff"/><stop offset=".25" stop-color="#fff"/><stop offset=".82" stop-color="#fff"/><stop offset="1" stop-color="#c6c8f8"/></linearGradient>
+    <linearGradient id="leaf" x2="1" y2=".4"><stop stop-color="#e1e3ff"/><stop offset=".22" stop-color="#fff"/><stop offset=".78" stop-color="#fafbff"/><stop offset="1" stop-color="#d5ddff"/></linearGradient>
+    <linearGradient id="spine" x2="1" y2=".1">
+      <stop stop-color="#5143de"/><stop offset=".42" stop-color="#7165ff"/><stop offset=".5" stop-color="#3620b4"/><stop offset=".62" stop-color="#715ff5"/><stop offset="1" stop-color="#4339c7"/>
+    </linearGradient>
+    <linearGradient id="blue" x2=".25" y2="1"><stop stop-color="#9b94ff"/><stop offset="1" stop-color="#4e3ad7"/></linearGradient>
+    <linearGradient id="gold" x2=".35" y2=".9"><stop stop-color="#fff194"/><stop offset=".6" stop-color="#ffc451"/><stop offset="1" stop-color="#fc9426"/></linearGradient>
+    <radialGradient id="ball" cx=".26" cy=".24" r=".74"><stop stop-color="#abfff3"/><stop offset=".6" stop-color="#58dace"/><stop offset="1" stop-color="#35a2c1"/></radialGradient>
+    <radialGradient id="circle" cx=".47" cy=".46" r=".55"><stop stop-color="#d8dbff"/><stop offset="1" stop-color="#b7bcff" stop-opacity=".5"/></radialGradient>
+    <filter id="blur" x="-40%" y="-200%" width="180%" height="500%"><feGaussianBlur stdDeviation="13"/></filter>
+    <path id="star" d="M0-26Q3-4 22 0 4 4 0 26-4 4-22 0-4-4 0-26Z"/>
+    <path id="edge" d="M100 334q123-15 230 47 104-60 229-49"/>
+  </defs>
+  <circle cx="332" cy="244" r="195" fill="url(#circle)"/>
+  <circle cx="332" cy="244" r="212" stroke="white" stroke-opacity=".7" stroke-width="1.5"/>
+  <ellipse cx="330" cy="425" rx="194" ry="13" fill="#5949ca" opacity=".28" filter="url(#blur)"/>
+  <path d="M112 295C6 177 123 97 260 172S419 253 463 164c25-49-41-51-35-9s77 16 104-31" stroke="#8475ea" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="6 9"/>
+  <!-- A small paper plane and its folded wing -->
+  <g transform="translate(486 44) rotate(8)">
+    <path d="M0 44 115 0 68 92 50 57Z" fill="#7d6fec"/>
+    <path d="M0 44 115 0 42 53Z" fill="white"/>
+    <path d="m42 53 7 36 17-23 49-66Z" fill="#9cabff"/>
+    <path d="m49 89 6-30 14 11Z" fill="#5544ce"/>
+    <path d="M55 59 115 0 83 78Z" fill="#fcfcff"/>
+  </g>
+  <use href="#star" x="169" y="90" fill="url(#gold)"/>
+  <use href="#star" transform="translate(134 115) scale(.48)" fill="#fff"/>
+  <use href="#star" transform="translate(566 215) scale(.8)" fill="url(#gold)"/>
+  <use href="#star" transform="translate(599 193) scale(.46)" fill="#fff"/>
+  <circle cx="225" cy="47" r="7" fill="#968af6"/>
+  <circle cx="100" cy="377" r="17" fill="url(#ball)"/>
+  <circle cx="533" cy="393" r="9" fill="#a098fa"/>
+  <circle cx="461" cy="94" r="11" fill="url(#ball)"/>
+  <!-- Layered hardcover, binding and individual leaves -->
+  <g transform="rotate(-5 330 323)">
+    <path d="M136 186Q246 166 328 234Q430 170 514 186L570 349Q577 369 558 368Q449 355 352 403Q330 421 308 403Q201 351 100 368Q82 371 89 350Z" fill="#382bb5"/>
+    <path d="M137 184Q246 164 328 232Q430 168 514 184L571 345Q577 358 557 357Q449 344 352 393Q330 411 308 393Q201 340 101 357Q82 360 89 345Z" fill="url(#spine)"/>
+    <path d="M137 181Q253 158 328 220Q422 160 516 181L560 340Q433 330 335 385Q329 389 322 384Q221 329 99 342Z" fill="#a7a9ea"/>
+    <use href="#edge" stroke="#eff3ff" stroke-width="3"/>
+    <use href="#edge" transform="translate(1 -6)" stroke="#f5f6ff" stroke-width="3"/>
+    <path d="M103 324 145 168Q255 154 328 215Q419 140 509 167L553 320Q440 311 330 370Q224 310 103 324" fill="#dadffa"/>
+    <path d="M108 316 152 162Q252 149 328 217L330 367Q232 305 108 316" fill="#f7f7ff"/>
+    <path d="M330 367 328 218Q423 144 504 163L547 313Q436 302 330 367" fill="#fff"/>
+    <path d="M117 300 165 149Q256 144 328 216L330 367Q240 294 117 300" fill="url(#page)"/>
+    <path d="M330 367 328 216Q404 142 492 148L537 299Q416 294 330 367" fill="url(#leaf)"/>
+    <g stroke-linecap="round" fill="none">
+      <path d="M187 184Q213 186 242 199" stroke="#9187ee" stroke-width="10"/>
+      <path d="M180 207Q234 207 287 248M174 226Q227 226 284 267M168 245Q224 245 282 286M162 264Q191 262 218 272" stroke="#d2d4f8" stroke-width="6"/>
+      <path d="M378 291Q428 254 492 249M379 309Q410 286 436 281" stroke="#c9cff2" stroke-width="6"/>
+    </g>
+    <path d="M393 250 397 217M424 236 421 188M457 225 451 195" stroke="#9b95ff" stroke-width="18" stroke-linecap="round"/>
+    <path d="M424 236 421 188" stroke="#57d1c6" stroke-width="18" stroke-linecap="round"/>
+    <path d="M442 324Q466 318 484 317L501 390 476 377 460 399Z" fill="url(#gold)"/>
+  </g>
+  <!-- Fountain pen with a brass collar and a split nib -->
+  <g transform="translate(209 95) rotate(-26)">
+    <path d="M9 30Q9 0 29 0H35Q55 0 55 30V164H9Z" fill="url(#spine)"/>
+    <path d="M19 22Q20 9 32 9" stroke="#d7d4ff" stroke-width="5" stroke-linecap="round"/>
+    <path d="M9 47H55V58H9ZM6 150Q6 145 10 145H54Q58 145 58 150V160H6Z" fill="url(#gold)"/>
+    <path d="M10 161H54L45 185H19Z" fill="#39329b"/>
+    <path d="M18 184H46L55 207 32 255 9 207Z" fill="url(#gold)"/>
+    <path d="M32 253 9 207 18 184H25L20 207Z" fill="#fff1aa"/>
+    <path d="M32 209V253" stroke="#8b5318" stroke-width="2.5"/>
+    <circle cx="32" cy="207" r="5" fill="#945519"/>
+    <path d="M49 51H59V121" stroke="#f5b238" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <use href="#star" transform="translate(349 98) scale(1.32)" fill="url(#gold)"/>
+  <use href="#star" transform="translate(391 66) scale(.76)" fill="#fff"/>
+  <use href="#star" transform="translate(378 131) scale(.5)" fill="#8274f8"/>
+</svg>

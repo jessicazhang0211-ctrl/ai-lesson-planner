@@ -20,7 +20,7 @@ const exerciseDict = {
     answerLabel:"答案",
     analysisLabel:"解析",
     scoreLabel:"分值",
-    pdfFontError:"PDF 字体加载失败，中文会乱码。请用本地静态服务器打开前端后重试。\n例如：cd frontend && python -m http.server 8000",
+    pdfFontError:"PDF 导出组件加载失败，请刷新后重试。",
     defaultExerciseTitle:"习题",
     variants:"生成同构变式",
     variantFail:"变式生成失败"
@@ -46,29 +46,14 @@ const exerciseDict = {
     answerLabel:"Answer",
     analysisLabel:"Explanation",
     scoreLabel:"Score",
-    pdfFontError:"PDF font loading failed. CJK text may be garbled. Please open frontend via a local HTTP server and try again.\nExample: cd frontend && python -m http.server 8000",
+    pdfFontError:"Could not load PDF tools. Please refresh and try again.",
     defaultExerciseTitle:"Exercise",
     variants:"Generate Variants",
     variantFail:"Variant generation failed"
   }
 };
 
-let pdfFontLoaded = false;
 const PDF_FONT_FAMILY = "SanJiZiHaiSongGBK";
-const PDF_FONT_FILE_NORMAL = "SanJiZiHaiSongGBK-2.ttf";
-const PDF_FONT_FILE_BOLD = "SanJiZiHaiSongGBK-2.ttf";
-const PDF_FONT_URL_NORMAL = "../assets/fonts/SanJiZiHaiSongGBK-2.ttf";
-const PDF_FONT_URL_BOLD = "../assets/fonts/SanJiZiHaiSongGBK-2.ttf";
-
-function getFontCandidates(url) {
-  const baseName = "SanJiZiHaiSongGBK-2.ttf";
-  return [
-    url,
-    `../assets/fonts/${baseName}`,
-    `/assets/fonts/${baseName}`,
-    `/frontend/assets/fonts/${baseName}`
-  ];
-}
 
 const API_BASE = "";
 const LESSON_TEXT_MAX_CHARS = 12000;
@@ -323,48 +308,10 @@ function downloadTxt(filename, text){
   URL.revokeObjectURL(url);
 }
 
-async function ensurePdfFontLoaded(doc) {
-  if (pdfFontLoaded) return;
-  const loadFontFile = async (url) => {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error("font load failed");
-    const buffer = await res.arrayBuffer();
-    const bytes = new Uint8Array(buffer);
-    let binary = "";
-    for (let i = 0; i < bytes.length; i += 1) {
-      binary += String.fromCharCode(bytes[i]);
-    }
-    return btoa(binary);
-  };
-
-  const loadByCandidates = async (candidates) => {
-    let lastError = null;
-    for (const u of candidates) {
-      try {
-        return await loadFontFile(u);
-      } catch (e) {
-        lastError = e;
-      }
-    }
-    throw lastError || new Error("font load failed");
-  };
-
-  const normalBase64 = await loadByCandidates(getFontCandidates(PDF_FONT_URL_NORMAL));
-  const boldBase64 = await loadByCandidates(getFontCandidates(PDF_FONT_URL_BOLD));
-  doc.addFileToVFS(PDF_FONT_FILE_NORMAL, normalBase64);
-  doc.addFileToVFS(PDF_FONT_FILE_BOLD, boldBase64);
-  doc.addFont(PDF_FONT_FILE_NORMAL, PDF_FONT_FAMILY, "normal");
-  doc.addFont(PDF_FONT_FILE_BOLD, PDF_FONT_FAMILY, "bold");
-  pdfFontLoaded = true;
-}
-
 async function downloadPdf(filename, title, text) {
-  const jspdf = window.jspdf;
-  if (!jspdf || !jspdf.jsPDF) return;
-  const doc = new jspdf.jsPDF({ unit: "pt", format: "a4" });
+  let doc;
   try {
-    await ensurePdfFontLoaded(doc);
-    doc.setFont(PDF_FONT_FAMILY, "normal");
+    doc = await window.createPlannerPDF();
   } catch {
     alert(t("pdfFontError"));
     return;
@@ -512,6 +459,10 @@ async function apiHistory(){
   return data.data; // list
 }
 
+function exerciseText(value) {
+  return String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+}
+
 function renderHistory(list){
   const box = document.getElementById("historyList");
   if(!box) return;
@@ -531,23 +482,24 @@ function renderHistory(list){
     const sub = [grade, subject, types, difficulty, count?`${t('questionCount')} ${count}`:'', includeAnswer].filter(Boolean).join(' · ');
     const active = currentExerciseId === Number(item.id) ? "active" : "";
     return `
-    <div class="hitem ${active}" data-id="${item.id}" data-content="${encodeURIComponent(item.content||item.description||'')}">
+    <button class="hitem ${active}" type="button" data-id="${Number(item.id)}">
       <div class="hitem-top">
-        <div class="hitem-title">${topic}</div>
-        <div class="hitem-meta">${(item.created_at||"").slice(0,19).replace("T"," ")}</div>
+        <div class="hitem-title">${exerciseText(topic)}</div>
+        <div class="hitem-meta">${exerciseText((item.created_at||"").slice(0,16).replace("T"," "))}</div>
       </div>
-      <div class="hitem-sub">${sub}</div>
-    </div>
+      <div class="hitem-sub">${exerciseText(sub)}</div>
+    </button>
     `;
   }).join("");
 
   // 点击加载详情，预览区显示内容
-  box.querySelectorAll(".hitem").forEach(el=>{
+  box.querySelectorAll(".hitem").forEach((el, index)=>{
     el.addEventListener("click", ()=>{
-      const content = decodeURIComponent(el.getAttribute("data-content") || "");
-      const id = Number(el.getAttribute("data-id")) || null;
-      currentExerciseId = id;
-      const item = list.find(i => Number(i.id) === id) || {};
+      const item = list[index];
+      const content = item.content || item.description || "";
+      currentExerciseId = Number(item.id) || null;
+      currentExerciseMeta = item;
+      document.querySelector(".preview").scrollIntoView({ block: "start" });
       lastStructuredExercise = tryParseJson(content);
       setOutput(formatExerciseContent(content, item));
       localStorage.setItem("last_exercise", getOutputText());
@@ -575,6 +527,7 @@ function payloadFromForm(){
 }
 
 let currentExerciseId = null;
+let currentExerciseMeta = null;
 let lastStructuredExercise = null;
 
 function renderLessonSelect(list){
@@ -593,7 +546,7 @@ function renderLessonSelect(list){
     const topic = item.topic || item.title || "-";
     const rawLabel = `${topic}${when ? ` (${when})` : ""}`;
     const label = rawLabel.length > 42 ? `${rawLabel.slice(0, 39)}...` : rawLabel;
-    options.push(`<option value="${id}">${label}</option>`);
+    options.push(`<option value="${Number(id)}">${exerciseText(label)}</option>`);
   });
   sel.innerHTML = options.join("");
 
@@ -635,10 +588,13 @@ function bindEvents(){
     const lessonFile = document.getElementById("lessonFile")?.files?.[0] || null;
     if(!p.topic){
       alert(t("required"));
+      document.getElementById("topic").focus();
       return;
     }
+    const previous = getOutputText();
     try{
       exerciseGenerationProgress = window.GenerationProgress.start({ kind: "exercise", weight: Number(p.count || 10) / 10 });
+      document.querySelector(".preview").scrollIntoView({ block: "start" });
       const r = await apiGenerate(p, lessonFile);
       exerciseGenerationProgress.completeStep();
       lastStructuredExercise = tryParseJson(r.content);
@@ -647,12 +603,13 @@ function bindEvents(){
       setOutput(formatted);
       localStorage.setItem("last_exercise", formatted);
       currentExerciseId = r.exercise_id || null;
+      currentExerciseMeta = p;
       await refreshHistory();
     }catch(err){
       console.error(err);
       const msg = (err && err.message) ? err.message : t("genFail");
       alert(msg || t("genFail"));
-      setOutput("");
+      setOutput(previous);
     } finally {
       exerciseGenerationProgress?.stop();
     }
@@ -682,6 +639,9 @@ function bindEvents(){
     if (lessonSelect) lessonSelect.value = "";
     setOutput("");
     lastStructuredExercise = null;
+    currentExerciseId = null;
+    currentExerciseMeta = null;
+    document.querySelector("#historyList .active")?.classList.remove("active");
     localStorage.removeItem("last_exercise");
   });
 
@@ -697,7 +657,9 @@ function bindEvents(){
     e.preventDefault();
     if (!currentExerciseId) return;
     const text = getOutputText();
-    const meta = payloadFromForm();
+    if (!text.trim()) return;
+    // Keep the preview's own generation settings when the form changes.
+    const { id, title, content, description, content_json, created_at, created_by, lesson_text, ...meta } = currentExerciseMeta || {};
     try{
       await apiUpdateExercise(currentExerciseId, text, meta);
       localStorage.setItem("last_exercise", text);
@@ -776,6 +738,7 @@ async function refreshHistory(options = {}){
         localStorage.removeItem("last_exercise");
       }
     }
+    currentExerciseMeta = list.find(item => Number(item.id) === currentExerciseId) || currentExerciseMeta;
     renderHistory(list);
   }catch(err){
     console.error(err);
@@ -796,8 +759,7 @@ document.addEventListener("DOMContentLoaded", async ()=>{
   setOutput("");
 
   bindEvents();
-  await refreshLessonSelect();
-  await refreshHistory({ autoOpenLatest: true });
+  await Promise.all([refreshLessonSelect(), refreshHistory({ autoOpenLatest: true })]);
 
   const out = document.getElementById("output");
   if (out) {

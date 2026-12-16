@@ -15,7 +15,7 @@ const reviewDict = {
     listTitle: "已完成作业",
     listSub: "点击查看错题与解析",
     toggleWrongOnly: "只看错题",
-    empty: "(空)",
+    empty: "暂无符合条件的作业", graded: "已批改",
     exercise: "练习",
     view: "查看",
     wrongTitle: "错题解析",
@@ -42,7 +42,7 @@ const reviewDict = {
     listTitle: "Completed Assignments",
     listSub: "Click to view wrong answers and explanations",
     toggleWrongOnly: "Show wrong answers only",
-    empty: "(empty)",
+    empty: "No matching assignments", graded: "Graded",
     exercise: "Exercise",
     view: "View",
     wrongTitle: "Wrong Answers Review",
@@ -81,17 +81,17 @@ function renderList() {
   const box = document.getElementById("reviewList");
   if (!box) return;
   if (!filteredList.length) {
-    box.innerHTML = `<div style="color:#8a8f98;font-size:12px;">${t("empty")}</div>`;
+    studentMessage(box, t("empty"));
     return;
   }
   box.innerHTML = filteredList.map(item => {
     const active = currentPublishId === item.publish_id ? "active" : "";
     const meta = `${item.completed_at || item.created_at || ""}`;
     return `
-      <div class="task-item ${active}" data-publish-id="${item.publish_id}">
+      <div class="task-item ${active}" data-publish-id="${Number(item.publish_id)}">
         <div>
-          <div class="task-title">${item.title || t("exercise")}</div>
-          <div class="task-meta">${item.class_name || ""} · ${meta}</div>
+          <div class="task-title">${studentEscape(item.title || t("exercise"))}</div>
+          <div class="task-meta">${studentEscape([item.class_name, meta].filter(Boolean).join(" · "))}</div>
         </div>
         <button class="btn">${t("view")}</button>
       </div>
@@ -102,17 +102,22 @@ function renderList() {
     btn.addEventListener("click", (e) => {
       const row = e.target.closest(".task-item");
       const publishId = row?.getAttribute("data-publish-id");
-      if (publishId) loadDetail(Number(publishId));
+      if (publishId) {
+        loadDetail(Number(publishId));
+        if (window.matchMedia("(max-width:900px)").matches) document.getElementById("reviewBody").closest(".card").scrollIntoView();
+      }
     });
   });
 }
 
 function applyFilters() {
   const titleKw = (document.getElementById("reviewTitleKeyword")?.value || "").trim();
-  filteredList = reviewList.filter(item => {
-    if (titleKw && !(item.title || "").includes(titleKw)) return false;
-    return true;
-  });
+  filteredList = reviewList.filter(item => (item.title || "").toLowerCase().includes(titleKw.toLowerCase()));
+  if (!filteredList.some(item => item.publish_id === currentPublishId)) {
+    currentPublishId = null;
+    currentDetail = null;
+    renderDetail();
+  }
   renderList();
   if (filteredList.length && !currentPublishId) {
     loadDetail(Number(filteredList[0].publish_id));
@@ -127,37 +132,40 @@ function renderDetail() {
   if (!currentDetail) {
     if (title) title.textContent = t("wrongTitle");
     if (meta) meta.textContent = "—";
-    body.innerHTML = `<div style="color:#8a8f98;font-size:12px;">${t("empty")}</div>`;
+    studentMessage(body, t("empty"));
     return;
   }
 
   const onlyWrong = document.getElementById("toggleWrongOnly")?.checked;
   const questions = currentDetail.questions || [];
-  const showList = onlyWrong ? questions.filter(q => getDisplayResult(q) !== "correct") : questions;
+  const showList = questions.map((q, idx) => ({q, idx})).filter(({q}) =>
+    !onlyWrong || ["wrong", "partial"].includes(getDisplayResult(q))
+  );
 
   if (title) title.textContent = currentDetail.title || t("wrongTitle");
   if (meta) {
     const score = currentDetail.total_score != null ? `${t("totalScore")}: ${currentDetail.total_score}` : "";
-    meta.textContent = [currentDetail.status ? `${t("status")}: ${currentDetail.status}` : "", score].filter(Boolean).join(" · ");
+    meta.textContent = [currentDetail.status ? `${t("status")}: ${currentDetail.status === "pending_review" ? t("pending") : t("graded")}` : "", score].filter(Boolean).join(" · ");
   }
 
   if (!showList.length) {
-    body.innerHTML = `<div style="color:#8a8f98;font-size:12px;">${t("noWrong")}</div>`;
+    studentMessage(body, t("noWrong"));
     return;
   }
 
-  body.innerHTML = showList.map((q, idx) => {
-    const analysis = q.analysis ? `<div class="review-analysis">${t("analysis")}: ${q.analysis}</div>` : "";
+  body.innerHTML = showList.map(({q, idx}) => {
+    const analysis = q.analysis ? `<div class="review-analysis">${t("analysis")}: ${studentEscape(q.analysis)}</div>` : "";
     const studentAns = formatReviewValue(q.student_answer);
     const correctAns = formatReviewValue(q.answer);
-    const teacherScore = q.teacher_score != null ? `<div class="review-meta">${t("teacherScore")}: ${q.teacher_score}</div>` : "";
-    const result = getDisplayResult(q);
+    const teacherScore = q.teacher_score != null ? `<div class="review-meta">${t("teacherScore")}: ${studentEscape(q.teacher_score)}</div>` : "";
+    const outcome = getDisplayResult(q);
+    const result = ["correct","wrong","partial"].includes(outcome) ? outcome : "pending";
     const statusTag = result ? `<span class="q-status ${result}">${result === "correct" ? t("correct") : (result === "wrong" ? t("wrong") : (result === "partial" ? t("partial") : t("pending")) )}</span>` : "";
     return `
       <div class="review-item">
-        <div class="question-title">${idx + 1}. ${q.stem || ""} ${statusTag}</div>
-        <div class="review-meta">${t("yourAnswer")}: ${studentAns || "--"}</div>
-        <div class="review-meta">${t("correctAnswer")}: ${correctAns || "--"}</div>
+        <div class="question-title">${idx + 1}. ${studentEscape(q.stem)} ${statusTag}</div>
+        <div class="review-meta">${t("yourAnswer")}: ${studentEscape(studentAns) || "--"}</div>
+        <div class="review-meta">${t("correctAnswer")}: ${studentEscape(correctAns) || "--"}</div>
         ${teacherScore}
         ${analysis}
       </div>
@@ -191,11 +199,16 @@ async function loadList() {
     reviewList = (assignments || [])
       .filter(a => a.resource_type === "exercise")
       .filter(a => a.status === "completed");
+    const selected = currentPublishId;
     applyFilters();
+    if (selected && selected === currentPublishId) loadDetail(selected);
   } catch {
     reviewList = [];
     filteredList = [];
-    renderList();
+    currentPublishId = null;
+    currentDetail = null;
+    renderDetail();
+    studentMessage(document.getElementById("reviewList"), shellText("loadError"), loadList);
   }
 }
 
@@ -204,16 +217,20 @@ async function loadDetail(publishId) {
   renderList();
   try {
     const detail = await apiGet(`/api/student/review/${publishId}`);
+    if (currentPublishId !== publishId) return;
     currentDetail = detail;
     renderDetail();
   } catch {
+    if (currentPublishId !== publishId) return;
     currentDetail = null;
     renderDetail();
+    studentMessage(document.getElementById("reviewBody"), shellText("loadError"), () => loadDetail(publishId));
   }
 }
 
 function bindEvents() {
   document.getElementById("btnRefreshReview")?.addEventListener("click", loadList);
+  document.getElementById("reviewTitleKeyword")?.addEventListener("keydown", e => { if (e.key === "Enter") applyFilters(); });
   document.getElementById("btnReviewSearch")?.addEventListener("click", applyFilters);
   document.getElementById("toggleWrongOnly")?.addEventListener("change", renderDetail);
 }

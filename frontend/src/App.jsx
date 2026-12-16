@@ -1,12 +1,19 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import LegacyPage from "./components/legacy/LegacyPage.jsx";
+import AuthPage from "./pages/auth/AuthPage.jsx";
 
 export default function App() {
   return (
     <Routes>
       <Route path="/" element={<Navigate to="/login" replace />} />
-      <Route path="/login" element={<LegacyPage src="/login.html" title="Teacher Login" />} />
-      <Route path="/register" element={<LegacyPage src="/register.html" title="Teacher Register" />} />
+      {["/login", "/register", "/student/login", "/student/register"].flatMap(route =>
+        [route, route + ".html"].map(path => (
+          <Route key={path} path={path} element={
+            <AuthPage key={route} audience={route.startsWith("/student/") ? "student" : "teacher"}
+              mode={route.endsWith("/register") ? "register" : "login"} />
+          } />
+        ))
+      )}
 
       <Route path="/teacher" element={<LegacyPage src="/teacher/index.html" title="Teacher Dashboard" />} />
       <Route path="/teacher/lesson" element={<LegacyPage src="/teacher/lesson.html" title="Lesson Planner" />} />
@@ -19,8 +26,6 @@ export default function App() {
       <Route path="/teacher/class" element={<LegacyPage src="/teacher/class_management.html" title="Class Management" />} />
       <Route path="/teacher/settings" element={<LegacyPage src="/teacher/settings.html" title="Teacher Settings" />} />
 
-      <Route path="/student/login" element={<LegacyPage src="/student/login.html" title="Student Login" />} />
-      <Route path="/student/register" element={<LegacyPage src="/student/register.html" title="Student Register" />} />
       <Route path="/student" element={<LegacyPage src="/student/index.html" title="Student Dashboard" />} />
       <Route path="/student/practice" element={<LegacyPage src="/student/practice.html" title="Student Practice" />} />
       <Route path="/student/practice-do" element={<LegacyPage src="/student/practice_do.html" title="Practice" />} />

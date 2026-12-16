@@ -7,12 +7,16 @@ from app.models.student_profile import StudentProfile
 from app.utils.response import ok, err
 from app.utils.auth import generate_token
 from app.utils.auth import validate_password_strength
+import re
+from sqlalchemy.exc import IntegrityError
 
 bp = Blueprint("auth", __name__, url_prefix="/api/auth")
 
 @bp.route("/register", methods=["POST"])
 def register():
     data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict) or any(not isinstance(data.get(k, ""), str) for k in ("name", "email", "password", "role")):
+        return err("invalid fields", http_status=400)
     name = (data.get("name") or "").strip()
     email = (data.get("email") or "").strip().lower()
     password = (data.get("password") or "").strip()
@@ -23,6 +27,9 @@ def register():
 
     if not name or not email or not password:
         return err("missing fields", http_status=400)
+    if (role != "teacher" or len(name) > 50 or len(email) > 120
+            or email.endswith("@auto.local") or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email)):
+        return err("invalid registration details", http_status=400)
 
     strong, msg = validate_password_strength(password)
     if not strong:
@@ -35,13 +42,19 @@ def register():
     user.set_password(password)
 
     db.session.add(user)
-    db.session.commit()
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return err("email already exists", http_status=409)
 
     return ok({"user": {"id": user.id, "name": user.name, "email": user.email, "role": "teacher"}}, "register success")
 
 @bp.route("/login", methods=["POST"])
 def login():
     data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict) or any(not isinstance(data.get(k, ""), str) for k in ("stu_id", "email", "password")):
+        return err("invalid fields", http_status=400)
     email = (data.get("email") or "").strip().lower()
     stu_id = (data.get("stu_id") or "").strip()
     password = (data.get("password") or "").strip()
@@ -59,13 +72,13 @@ def login():
         if not user or not user.check_password(password):
             return err("invalid credentials", http_status=401)
     else:
-        students = Student.query.filter_by(stu_id=stu_id).all()
+        students = Student.query.filter_by(stu_id=stu_id).filter(Student.status != "disabled").all()
         matched = []
         for s in students:
             sp = StudentProfile.query.filter_by(student_id=s.id).first()
             if not sp:
                 continue
-            u = User.query.get(sp.user_id)
+            u = db.session.get(User, sp.user_id)
             if not u or not u.check_password(password):
                 continue
             matched.append((u, sp))
@@ -75,9 +88,15 @@ def login():
             return err("duplicate student id, please contact teacher", http_status=409)
         user, profile = matched[0]
 
-    token = generate_token(user.id)
     if not profile:
         profile = StudentProfile.query.filter_by(user_id=user.id).first()
+    if not profile and user.is_imported_student:
+        return err("invalid credentials", http_status=401)
+    if profile:
+        student = db.session.get(Student, profile.student_id)
+        if not student or student.status == "disabled":
+            return err("invalid credentials", http_status=401)
+    token = generate_token(user.id)
     payload = {"id": user.id, "name": user.name, "email": user.email}
     must_change_password = False
     if profile:

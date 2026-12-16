@@ -1,27 +1,36 @@
 const lessonDict = {
   zh: {
     lessonTitle: "教案生成",
-    lessonSub: "选择课程信息，填写目标与重点，生成结构化教案。",
+    lessonSub: "输入课题即可生成教案，也可以补充教学目标与活动。",
     basicInfo: "基本信息",
     grade: "年级",
     subject: "学科",
     topic: "课题",
     duration: "课时",
     lessonCount: "节数",
-    teachingDesign: "教学设计",
+    teachingDesign: "教学目标、重难点与活动（选填）",
     objectives: "教学目标",
     keyPoints: "重难点",
     activities: "教学活动",
     generate: "生成教案",
     clear: "清空",
-    hint: "提示：填写信息后点击“生成教案”，AI 将为您生成完整教案。",
+    hint: "按 Ctrl / ⌘ + Enter 生成。多节教案将逐节保存，可在历史记录中分别编辑。",
+    example: "填入示例",
+    replace: "用示例替换当前备课表单？已生成的教案不会改变。",
+    history: "最近教案",
+    refresh: "刷新",
+    before: "修改前",
+    after: "修改后",
+    selectLesson: "请从最近教案中选择单节教案，再保存修改。",
+    confirmRollback: "将此教案恢复到选中的版本？",
+    exampleData: ["分数的初步认识", "能用图形和数字描述一个整体的二分之一、四分之一。", "区分平均分与任意分，说明分母的含义。", "折纸分组探究，画图表示分数，最后独立完成两道判断题。"],
     preview: "预览",
     copy: "复制",
     save: "保存",
     downloadPdf: "下载 PDF",
     downloadWord: "下载 Word",
     emptyTitle: "还没有内容",
-    emptySub: "填写左侧信息并点击“生成教案”。",
+    emptySub: "输入课题后点击“生成教案”。",
     copied: "已复制到剪贴板",
     saved: "已保存",
     saveFail: "保存失败",
@@ -34,10 +43,10 @@ const lessonDict = {
     lessonUnit: "节",
     minuteUnit: "分钟",
     teacherLabel: "执教者",
-    includeReview: "复习模式：注入历史学情反馈",
+    includeReview: "根据作业反馈设计复习课",
     includeReviewHint: "勾选后，生成时会参考同课题已批改作业分析。",
     reviewLessonTag: "复习",
-    pdfFontError: "PDF 字体加载失败，中文会乱码。请用本地静态服务器打开前端后重试。\n例如：cd frontend && python -m http.server 8000",
+    pdfFontError: "PDF 导出组件加载失败，请刷新后重试。",
     defaultPlanTitle: "教案"
     ,
     reviewNeeded: "需复核",
@@ -60,13 +69,22 @@ const lessonDict = {
     topic: "Topic",
     duration: "Duration",
     lessonCount: "Lessons",
-    teachingDesign: "Teaching design",
+    teachingDesign: "Goals, key points and activities (optional)",
     objectives: "Objectives",
     keyPoints: "Key points & difficulties",
     activities: "Activities",
     generate: "Generate",
     clear: "Clear",
-    hint: "Tip: Fill in the details and click 'Generate' to create an AI-powered lesson plan.",
+    hint: "Press Ctrl / ⌘ + Enter to generate. Multi-session plans are saved individually. Edit each in recent lessons.",
+    example: "Try an example",
+    replace: "Replace the planning form with an example? Your lesson preview will stay as it is.",
+    history: "Recent lessons",
+    refresh: "Refresh",
+    before: "Before",
+    after: "After",
+    selectLesson: "Open an individual session from recent lessons before saving.",
+    confirmRollback: "Restore this lesson to the selected version?",
+    exampleData: ["Introduction to fractions", "Show halves and quarters of a whole with diagrams and numbers.", "Distinguish equal from unequal parts and explain the denominator.", "Fold paper in pairs, draw fractions and finish with two individual questions."],
     preview: "Preview",
     copy: "Copy",
     save: "Save",
@@ -86,10 +104,10 @@ const lessonDict = {
     lessonUnit: " lessons",
     minuteUnit: " mins",
     teacherLabel: "Teacher",
-    includeReview: "Review mode: include historical learning analytics",
-    includeReviewHint: "When checked, generation will use graded assignment analyses from same topic.",
+    includeReview: "Create a review lesson",
+    includeReviewHint: "Use feedback from graded work on this topic.",
     reviewLessonTag: "Review",
-    pdfFontError: "PDF font loading failed. CJK text may be garbled. Please open frontend via a local HTTP server and try again.\nExample: cd frontend && python -m http.server 8000",
+    pdfFontError: "Could not load PDF tools. Please refresh and try again.",
     defaultPlanTitle: "Lesson Plan"
     ,
     reviewNeeded: "Needs Review",
@@ -105,22 +123,7 @@ const lessonDict = {
   }
 };
 
-let pdfFontLoaded = false;
 const PDF_FONT_FAMILY = "SanJiZiHaiSongGBK";
-const PDF_FONT_FILE_NORMAL = "SanJiZiHaiSongGBK-2.ttf";
-const PDF_FONT_FILE_BOLD = "SanJiZiHaiSongGBK-2.ttf";
-const PDF_FONT_URL_NORMAL = "../assets/fonts/SanJiZiHaiSongGBK-2.ttf";
-const PDF_FONT_URL_BOLD = "../assets/fonts/SanJiZiHaiSongGBK-2.ttf";
-
-function getFontCandidates(url) {
-  const baseName = "SanJiZiHaiSongGBK-2.ttf";
-  return [
-    url,
-    `../assets/fonts/${baseName}`,
-    `/assets/fonts/${baseName}`,
-    `/frontend/assets/fonts/${baseName}`
-  ];
-}
 
 function getLocale() {
   return localStorage.getItem("locale") || "zh";
@@ -374,7 +377,14 @@ function tryParseJsonObject(raw) {
 }
 
 function formatKvLine(label, value) {
-  const v = (value === null || value === undefined) ? "" : String(value).trim();
+  function readable(item) {
+    if (Array.isArray(item)) return item.map(readable).filter(Boolean).join(" · ");
+    if (item && typeof item === "object") {
+      return Object.entries(item).map(([k, v]) => k + " — " + readable(v)).join("\n  ");
+    }
+    return String(item ?? "").trim();
+  }
+  const v = readable(value);
   return v ? `- ${label}：${v}` : "";
 }
 
@@ -456,6 +466,10 @@ function formatLessonJsonToDocText(obj, locale = getLocale()) {
 
   lines.push(isEn ? "V. Assessment and Feedback" : "五、 评价与反馈");
   const afl = obj.assessment_for_learning || {};
+  const standardKeys = new Set(["informal_questioning", "live_visual_checks", "observation", "worksheet_evidence", "spoken_reasoning"]);
+  for (const [key, value] of Object.entries(afl)) {
+    if (!standardKeys.has(key)) lines.push(formatKvLine(key.replaceAll("_", " "), value));
+  }
   [
     formatKvLine(isEn ? "Questioning" : "随堂提问", afl.informal_questioning),
     formatKvLine(isEn ? "Visual checks" : "可视化检查", afl.live_visual_checks),
@@ -619,7 +633,7 @@ function buildLessonMainTitle(grade, subject, topic) {
   return `${g}${s}${topicPart}教案`;
 }
 
-async function apiUpdateLesson(lessonId, content, meta) {
+async function apiUpdateLesson(lessonId, content) {
   const token = getToken();
   if (!token) throw new Error("missing token");
   const res = await fetch(`${API_BASE}/api/lesson/${lessonId}`, {
@@ -628,11 +642,7 @@ async function apiUpdateLesson(lessonId, content, meta) {
       "Content-Type": "application/json",
       "Authorization": `Bearer ${token}`
     },
-    body: JSON.stringify({
-      content,
-      title: meta.topic || lessonDict[getLocale()].defaultPlanTitle,
-      meta
-    })
+    body: JSON.stringify({ content })
   });
   const data = await res.json().catch(()=> ({}));
   if (isAuthInvalidResponse(res, data)) {
@@ -939,8 +949,9 @@ function renderVersions(versionItems) {
       const logId = Number(item?.getAttribute("data-log-id") || 0);
       if (!logId) return;
       try {
-        const detail = await apiLessonVersionDetail(currentLessonId, logId);
-        renderDiffView(detail);
+        const id = currentLessonId;
+        const detail = await apiLessonVersionDetail(id, logId);
+        if (id === currentLessonId) renderDiffView(detail);
       } catch {
         renderDiffView(null);
       }
@@ -953,12 +964,13 @@ function renderVersions(versionItems) {
       if (!currentLessonId) return;
       const item = btn.closest(".version-item");
       const v = Number(item?.getAttribute("data-v") || 0);
-      if (!v) return;
+      if (!v || !confirm(lessonDict[getLocale()].confirmRollback)) return;
       try {
-        await apiRollbackLesson(currentLessonId, v);
+        const id = currentLessonId;
+        await apiRollbackLesson(id, v);
+        if (id !== currentLessonId) return;
         alert(lessonDict[getLocale()].rollbackOk);
-        await refreshHistory({ autoOpenLatest: true });
-        await loadVersionsForCurrent();
+        await refreshHistory({ openId: id });
       } catch {
         alert(lessonDict[getLocale()].rollbackFail);
       }
@@ -967,17 +979,15 @@ function renderVersions(versionItems) {
 }
 
 async function loadVersionsForCurrent() {
-  if (!currentLessonId) {
-    renderVersions([]);
-    renderDiffView(null);
-    return;
-  }
+  renderDiffView(null);
+  renderVersions([]);
+  const id = currentLessonId;
+  if (!id) return;
   try {
-    const data = await apiLessonVersions(currentLessonId);
-    renderVersions(data.versions || []);
+    const data = await apiLessonVersions(id);
+    if (id === currentLessonId) renderVersions(data.versions || []);
   } catch {
-    renderVersions([]);
-    renderDiffView(null);
+    if (id === currentLessonId) renderVersions([]);
   }
 }
 
@@ -985,48 +995,10 @@ function showLoading(total = 1){
   return window.GenerationProgress.start({ kind: "lesson", total });
 }
 
-async function ensurePdfFontLoaded(doc) {
-  if (pdfFontLoaded) return;
-  const loadFontFile = async (url) => {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error("font load failed");
-    const buffer = await res.arrayBuffer();
-    const bytes = new Uint8Array(buffer);
-    let binary = "";
-    for (let i = 0; i < bytes.length; i += 1) {
-      binary += String.fromCharCode(bytes[i]);
-    }
-    return btoa(binary);
-  };
-
-  const loadByCandidates = async (candidates) => {
-    let lastError = null;
-    for (const u of candidates) {
-      try {
-        return await loadFontFile(u);
-      } catch (e) {
-        lastError = e;
-      }
-    }
-    throw lastError || new Error("font load failed");
-  };
-
-  const normalBase64 = await loadByCandidates(getFontCandidates(PDF_FONT_URL_NORMAL));
-  const boldBase64 = await loadByCandidates(getFontCandidates(PDF_FONT_URL_BOLD));
-  doc.addFileToVFS(PDF_FONT_FILE_NORMAL, normalBase64);
-  doc.addFileToVFS(PDF_FONT_FILE_BOLD, boldBase64);
-  doc.addFont(PDF_FONT_FILE_NORMAL, PDF_FONT_FAMILY, "normal");
-  doc.addFont(PDF_FONT_FILE_BOLD, PDF_FONT_FAMILY, "bold");
-  pdfFontLoaded = true;
-}
-
 async function downloadPdf(filename, title, text, headerText = "") {
-  const jspdf = window.jspdf;
-  if (!jspdf || !jspdf.jsPDF) return;
-  const doc = new jspdf.jsPDF({ unit: "pt", format: "a4" });
+  let doc;
   try {
-    await ensurePdfFontLoaded(doc);
-    doc.setFont(PDF_FONT_FAMILY, "normal");
+    doc = await window.createPlannerPDF();
   } catch {
     alert(lessonDict[getLocale()].pdfFontError);
     return;
@@ -1257,6 +1229,25 @@ let currentLessonId = null;
 let lessonGenerationProgress = null;
 
 function bindLessonEvents() {
+  document.getElementById("exampleBtn").addEventListener("click", () => {
+    const dict = lessonDict[getLocale()];
+    const fields = ["topic", "objectives", "keyPoints", "activities"];
+    if (fields.some(id => val(id)) && !confirm(dict.replace)) return;
+    fields.forEach((id, index) => { document.getElementById(id).value = dict.exampleData[index]; });
+    document.getElementById("grade").value = "小学三年级";
+    document.getElementById("subject").value = "数学";
+    document.getElementById("duration").value = "40";
+    document.getElementById("lessonCount").value = "1";
+    document.getElementById("includeReview").checked = false;
+    document.getElementById("lessonOptions").open = true;
+    document.getElementById("topic").focus();
+  });
+  document.querySelector(".lesson-form").addEventListener("keydown", event => {
+    if ((event.ctrlKey || event.metaKey) && event.key === "Enter" && !event.isComposing) {
+      event.preventDefault();
+      document.getElementById("genBtn").click();
+    }
+  });
   document.getElementById("genBtn").addEventListener("click", async (e) => {
     e.preventDefault();
     if (lessonGenerationProgress?.active) return;
@@ -1270,19 +1261,20 @@ function bindLessonEvents() {
       objectives: val("objectives"),
       key_points: val("keyPoints"),
       activities: val("activities"),
-      include_review_feedback: checked("includeReview"),
-      lesson_count: Number(val("lessonCount") || 1)
+      include_review_feedback: checked("includeReview")
     });
 
     if (!input.topic) {
       alert(lessonDict[getLocale()].required);
+      document.getElementById("topic").focus();
       return;
     }
 
-    // 发送到后端 AI 生成
+    const previousText = getOutputText();
     try {
       const lessonCount = Math.max(1, Number(input.lesson_count) || 1);
       lessonGenerationProgress = showLoading(lessonCount);
+      document.querySelector(".lesson-preview").scrollIntoView({ block: "start" });
       if (lessonCount === 1) {
         const result = await requestLessonGeneration(input);
         if (result.authExpired) return;
@@ -1299,8 +1291,7 @@ function bindLessonEvents() {
           await loadVersionsForCurrent();
         } else {
           alert(`${lessonDict[getLocale()].generateFail}: ${result.detail || lessonDict[getLocale()].unknownError}`);
-          setOutput("");
-          setReviewBadge(false);
+          setOutput(previousText);
         }
         return;
       }
@@ -1312,7 +1303,6 @@ function bindLessonEvents() {
       const mergedSections = [];
       let hasNeedReview = false;
       const mergedReasons = [];
-      let lastLessonId = null;
 
       for (let i = 0; i < stageFocusList.length; i += 1) {
         const stageFocus = stageFocusList[i];
@@ -1337,7 +1327,6 @@ function bindLessonEvents() {
           ? `${titlePrefix} ${i + 1}: ${input.topic} (${stageFocus})`
           : `${titlePrefix}${i + 1}${titleSuffix}：${input.topic}（${stageFocus}）`;
         mergedSections.push(`${stageTitle}\n\n${sectionText}`);
-        lastLessonId = result.payload.lesson_id || lastLessonId;
 
         const reviewNeeded = Boolean(result.payload.need_review || (result.payload.lesson_plan_json && result.payload.lesson_plan_json._meta && result.payload.lesson_plan_json._meta.status === "need_review"));
         if (reviewNeeded) hasNeedReview = true;
@@ -1349,13 +1338,14 @@ function bindLessonEvents() {
       setOutput(mergedSections.join(sectionDivider));
       setReviewBadge(hasNeedReview, Array.from(new Set(mergedReasons.filter(Boolean))));
       localStorage.setItem("last_lesson_plan", getOutputText());
-      currentLessonId = lastLessonId;
+      // The combined preview is not a single database record.
+      currentLessonId = null;
       await refreshHistory();
       await loadVersionsForCurrent();
     }catch(err){
-      alert(`${lessonDict[getLocale()].networkError}: ${err.message}`);
-      setOutput('');
-      setReviewBadge(false);
+      alert(`${lessonDict[getLocale()].generateFail}: ${err.message}`);
+      setOutput(previousText);
+      await refreshHistory();
     } finally {
       lessonGenerationProgress?.stop();
     }
@@ -1372,7 +1362,12 @@ function bindLessonEvents() {
       const el = document.getElementById(id);
       if (el) el.value = "";
     });
+    document.getElementById("lessonOptions").open = false;
+    document.getElementById("includeReview").checked = false;
     setOutput("");
+    currentLessonId = null;
+    loadVersionsForCurrent();
+    document.querySelector("#historyList .active")?.classList.remove("active");
     setReviewBadge(false);
     localStorage.removeItem("last_lesson_plan");
   });
@@ -1387,20 +1382,15 @@ function bindLessonEvents() {
 
   document.getElementById("saveBtn").addEventListener("click", async (e) => {
     e.preventDefault();
-    if (!currentLessonId) return;
+    if (!currentLessonId) {
+      alert(lessonDict[getLocale()].selectLesson);
+      return;
+    }
     const content = getOutputText();
-    const meta = {
-      topic: val("topic"),
-      grade: val("grade"),
-      subject: val("subject"),
-      duration: val("duration"),
-      objectives: val("objectives"),
-      key_points: val("keyPoints"),
-      activities: val("activities"),
-      lesson_count: Number(val("lessonCount") || 1)
-    };
+    // The planning form may already describe a new lesson. Preserve saved metadata.
+    if (!content.trim()) return;
     try {
-      await apiUpdateLesson(currentLessonId, content, meta);
+      await apiUpdateLesson(currentLessonId, content);
       localStorage.setItem('last_lesson_plan', content);
       alert(lessonDict[getLocale()].saved);
       await refreshHistory();
@@ -1413,6 +1403,7 @@ function bindLessonEvents() {
   document.getElementById("refreshVersionsBtn")?.addEventListener("click", async (e) => {
     e.preventDefault();
     await loadVersionsForCurrent();
+    document.querySelector(".version-box").scrollIntoView({ block: "start" });
   });
 
   document.getElementById("downloadPdfBtn").addEventListener("click", async (e) => {
@@ -1444,6 +1435,28 @@ function initLesson() {
   });
 }
 
+function openLesson(item, fillForm = false) {
+  currentLessonId = Number(item.id) || null;
+  setOutputFromAny(item.content || "", null);
+  setReviewBadge(Boolean(item.need_review), item.review_reasons || []);
+  localStorage.setItem("last_lesson_plan", getOutputText());
+  loadVersionsForCurrent();
+  if (!fillForm) return;
+  const fields = { topic: item.topic || item.title, grade: item.grade, subject: item.subject,
+    duration: item.duration, lessonCount: item.lesson_count || 1, objectives: item.objectives,
+    keyPoints: item.key_points, activities: item.activities };
+  for (const [id, value] of Object.entries(fields)) {
+    const field = document.getElementById(id);
+    if (field.options) {
+      const option = [...field.options].find(o => [o.value, toEnglishGrade(o.value), toEnglishSubject(o.value)].includes(String(value)));
+      if (option) field.value = option.value;
+    } else field.value = value || "";
+  }
+  document.getElementById("includeReview").checked = Boolean(item.include_review_feedback);
+  document.getElementById("lessonOptions").open = Boolean(item.objectives || item.key_points || item.activities);
+  document.querySelector(".lesson-preview").scrollIntoView({ block: "start" });
+}
+
 function renderHistory(list){
   const box = document.getElementById('historyList');
   if(!box) return;
@@ -1455,31 +1468,25 @@ function renderHistory(list){
     const lessonCount = sessionTotal > 1
       ? `${sessionIndex > 0 ? sessionIndex : 1}/${sessionTotal}`
       : (item.lesson_count ? `${item.lesson_count}${lessonDict[getLocale()].lessonUnit}` : '');
-    const meta = [displayGradeForLocale(item.grade), displaySubjectForLocale(item.subject), item.duration?`${item.duration}${lessonDict[getLocale()].minuteUnit}`:'', lessonCount].filter(Boolean).join(' · ');
+    const meta = [displayGradeForLocale(item.grade), displaySubjectForLocale(item.subject), item.duration?`${item.duration}${lessonDict[getLocale()].minuteUnit}`:'', lessonCount, item.generation_model].filter(Boolean).join(' · ');
     const reviewTag = item.need_review ? `<div class="hitem-review"><span class="review-badge">${lessonDict[getLocale()].reviewNeeded}</span></div>` : "";
     const reviewCorner = item.include_review_feedback ? `<span class="hitem-corner-review">${lessonDict[getLocale()].reviewLessonTag}</span>` : "";
     const active = currentLessonId === Number(item.id) ? 'active' : '';
     return `
-      <div class="hitem ${active}" data-id="${item.id}" data-need-review="${item.need_review ? '1' : '0'}" data-content="${encodeURIComponent(item.content||'')}">
+      <button type="button" class="hitem ${active}" data-id="${Number(item.id)}">
         ${reviewCorner}
         <div class="hitem-top">
-          <div class="hitem-title">${topic}</div>
-          <div class="hitem-meta">${(item.created_at||'').slice(0,19).replace('T',' ')}</div>
+          <div class="hitem-title">${_escape(topic)}</div>
+          <div class="hitem-meta">${_escape((item.created_at||'').slice(0,16).replace('T',' '))}</div>
         </div>
-        <div class="hitem-sub">${meta}</div>
+        <div class="hitem-sub">${_escape(meta)}</div>
         ${reviewTag}
-      </div>
+      </button>
     `;
   }).join('');
-  box.querySelectorAll('.hitem').forEach(el=>{
+  box.querySelectorAll('.hitem').forEach((el, index)=>{
     el.addEventListener('click', ()=>{
-      const c = decodeURIComponent(el.getAttribute('data-content')||'');
-      currentLessonId = Number(el.getAttribute('data-id')) || null;
-      const needReview = el.getAttribute('data-need-review') === '1';
-      setOutputFromAny(c, null);
-      setReviewBadge(needReview);
-      localStorage.setItem('last_lesson_plan', getOutputText());
-      loadVersionsForCurrent();
+      openLesson(list[index], true);
       renderHistory(list);
     });
   });
@@ -1503,14 +1510,10 @@ async function apiHistory(){
 async function refreshHistory(options = {}){
   const autoOpenLatest = Boolean(options.autoOpenLatest);
   const list = await apiHistory();
-  if (autoOpenLatest && !lessonGenerationProgress?.active) {
-    if (Array.isArray(list) && list.length > 0) {
-      const latest = list[0];
-      currentLessonId = Number(latest.id) || null;
-      setOutputFromAny(latest.content || "", null);
-      setReviewBadge(Boolean(latest.need_review), latest.review_reasons || []);
-      localStorage.setItem('last_lesson_plan', getOutputText());
-      loadVersionsForCurrent();
+  if ((autoOpenLatest || options.openId) && !lessonGenerationProgress?.active) {
+    const selected = options.openId ? list.find(item => Number(item.id) === options.openId) : list[0];
+    if (selected) {
+      openLesson(selected);
     } else {
       currentLessonId = null;
       setOutput("");

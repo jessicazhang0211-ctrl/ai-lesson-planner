@@ -26,6 +26,7 @@ logs/
 node_modules/
 **/node_modules/
 frontend/dist/
+frontend/.vite/
 
 # Local Nginx runtime
 tools/nginx-*/

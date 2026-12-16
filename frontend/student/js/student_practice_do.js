@@ -6,11 +6,20 @@ let currentAutoResult = {};
 let currentAutoScore = null;
 let currentTotalScore = null;
 let reviewMode = false;
+let saving = false;
+let dirty = false;
 
 const practiceDoDict = {
   zh: {
     pageTitle: "练习作业 · 学生端",
     btnBack: "返回",
+    nextBlank: "定位未答题",
+    progress: "已答 {done} / {total} 题",
+    confirmBlank: "还有 {count} 道题未作答。确定要提交吗？",
+    confirm: "提交后无法修改答案。确认提交吗？",
+    unsaved: "答案有改动，离开前记得保存。",
+    saved: "已保存",
+    reviewFailed: "已提交，暂时无法读取批改详情，请稍后前往复习页面查看。",
     btnSave: "保存",
     btnSubmit: "提交",
     empty: "(空)",
@@ -34,15 +43,20 @@ const practiceDoDict = {
     status: "状态",
     loadFailed: "无法加载作业",
     saveFailed: "保存失败",
-    saveSuccess: "保存成功",
     submitFailed: "提交失败",
-    submitSuccess: "提交成功，已自动批改选择题和填空题",
     graded: "已批改",
     multiFillHint: "多个空请按顺序输入，并用英文逗号分隔，例如：30,3"
   },
   en: {
     pageTitle: "Practice Assignment · Student",
     btnBack: "Back",
+    nextBlank: "Find unanswered",
+    progress: "{done} / {total} answered",
+    confirmBlank: "{count} unanswered. Submit anyway?",
+    confirm: "You can’t change answers after submitting. Submit now?",
+    unsaved: "Unsaved answers. Save before leaving.",
+    saved: "Saved",
+    reviewFailed: "Submitted. Review details are unavailable. Please check Review later.",
     btnSave: "Save",
     btnSubmit: "Submit",
     empty: "(empty)",
@@ -66,10 +80,8 @@ const practiceDoDict = {
     status: "Status",
     loadFailed: "Unable to load assignment",
     saveFailed: "Save failed",
-    saveSuccess: "Saved",
     submitFailed: "Submit failed",
-    submitSuccess: "Submitted. Objective questions were graded automatically.",
-    graded: "graded",
+    graded: "Graded",
     multiFillHint: "For multiple blanks, answer in order and separate with commas, e.g. 30,3"
   }
 };
@@ -126,7 +138,8 @@ function renderExercise(questions, draftAnswers) {
   body.innerHTML = questions.map((q, idx) => {
     const qid = q.id || `q${idx + 1}`;
     const type = (q.type || "").toLowerCase();
-    const result = getDisplayResult(q, qid);
+    const outcome = getDisplayResult(q, qid);
+    const result = locked && ["pending","correct","partial","wrong"].includes(outcome) ? outcome : "";
     const statusTag = result ? `<span class="q-status ${result}">${result === "correct" ? t("correct") : (result === "wrong" ? t("wrong") : (result === "partial" ? t("partial") : t("pending")) )}</span>` : "";
     let inputHtml = "";
     if (type === "single" && Array.isArray(q.options)) {
@@ -135,7 +148,7 @@ function renderExercise(questions, draftAnswers) {
         const checked = draft[qid] === label ? "checked" : "";
         return `
           <label class="answer-option">
-            <input type="radio" name="${qid}" value="${label}" ${checked} ${locked ? "disabled" : ""} /> ${label}. ${op}
+            <input type="radio" name="question-${idx}" aria-describedby="question-label-${idx}" value="${label}" ${checked} ${locked ? "disabled" : ""} /> ${label}. ${studentEscape(op)}
           </label>
         `;
       }).join("");
@@ -146,7 +159,7 @@ function renderExercise(questions, draftAnswers) {
         const checked = chosen.includes(label) ? "checked" : "";
         return `
           <label class="answer-option">
-            <input type="checkbox" name="${qid}" value="${label}" ${checked} ${locked ? "disabled" : ""} /> ${label}. ${op}
+            <input type="checkbox" name="question-${idx}" aria-describedby="question-label-${idx}" value="${label}" ${checked} ${locked ? "disabled" : ""} /> ${label}. ${studentEscape(op)}
           </label>
         `;
       }).join("");
@@ -154,32 +167,30 @@ function renderExercise(questions, draftAnswers) {
       const v = String(draft[qid] || "");
       inputHtml = `
         <label class="answer-option">
-          <input type="radio" name="${qid}" value="true" ${v === "true" ? "checked" : ""} ${locked ? "disabled" : ""} /> ${t("tfTrue")}
+          <input type="radio" name="question-${idx}" aria-describedby="question-label-${idx}" value="true" ${v === "true" ? "checked" : ""} ${locked ? "disabled" : ""} /> ${t("tfTrue")}
         </label>
         <label class="answer-option">
-          <input type="radio" name="${qid}" value="false" ${v === "false" ? "checked" : ""} ${locked ? "disabled" : ""} /> ${t("tfFalse")}
+          <input type="radio" name="question-${idx}" aria-describedby="question-label-${idx}" value="false" ${v === "false" ? "checked" : ""} ${locked ? "disabled" : ""} /> ${t("tfFalse")}
         </label>
       `;
     } else if (type === "fill") {
       const v = typeof draft[qid] === "string" ? draft[qid] : "";
-      const hasMultipleBlanks = Array.isArray(q.answer)
-        ? q.answer.length > 1
-        : /[，,、;；|]/.test(String(q.answer || ""));
+      const hasMultipleBlanks = !locked && ((String(q.stem || "").match(/_{2,}|[（(]\s*[）)]/g) || []).length > 1);
       const placeholder = hasMultipleBlanks ? t("multiFillHint") : "";
       const hintHtml = hasMultipleBlanks ? `<div class="answer-hint">${t("multiFillHint")}</div>` : "";
-      inputHtml = `<input type="text" name="${qid}" class="answer-input" value="${v}" placeholder="${placeholder}" ${locked ? "disabled" : ""} />${hintHtml}`;
+      inputHtml = `<input type="text" name="question-${idx}" aria-labelledby="question-label-${idx}" class="answer-input" value="${studentEscape(v)}" placeholder="${placeholder}" ${locked ? "disabled" : ""} />${hintHtml}`;
     } else {
       const v = typeof draft[qid] === "string" ? draft[qid] : "";
-      inputHtml = `<textarea name="${qid}" class="answer-text" ${locked ? "readonly" : ""}>${v}</textarea>`;
+      inputHtml = `<textarea name="question-${idx}" aria-labelledby="question-label-${idx}" class="answer-text" ${locked ? "readonly" : ""}>${studentEscape(v)}</textarea>`;
     }
-    const analysisHtml = (reviewMode && q.analysis) ? `<div class="review-analysis">${t("analysis")}: ${q.analysis}</div>` : "";
-    const answerHtml = (reviewMode && q.answer != null) ? `<div class="review-meta">${t("correctAnswer")}: ${formatReviewValue(q.answer)}</div>` : "";
-    const teacherScoreHtml = (reviewMode && q.teacher_score != null) ? `<div class="review-meta">${t("teacherScore")}: ${q.teacher_score}</div>` : "";
+    const analysisHtml = (reviewMode && q.analysis) ? `<div class="review-analysis">${t("analysis")}: ${studentEscape(q.analysis)}</div>` : "";
+    const answerHtml = (reviewMode && q.answer != null) ? `<div class="review-meta">${t("correctAnswer")}: ${studentEscape(formatReviewValue(q.answer))}</div>` : "";
+    const teacherScoreHtml = (reviewMode && q.teacher_score != null) ? `<div class="review-meta">${t("teacherScore")}: ${studentEscape(q.teacher_score)}</div>` : "";
     return `
       <div class="question-item">
-        <div class="question-title">${idx + 1}. ${q.stem || ""} ${statusTag}</div>
-        ${reviewMode ? `<div class="review-meta">${t("yourAnswer")}: ${formatReviewValue(draft[qid]) || "--"}</div>` : ""}
-        ${inputHtml}
+        <div class="question-title" id="question-label-${idx}">${idx + 1}. ${studentEscape(q.stem)} ${statusTag}</div>
+        ${reviewMode ? `<div class="review-meta">${t("yourAnswer")}: ${studentEscape(formatReviewValue(draft[qid])) || "--"}</div>` : ""}
+        ${reviewMode && !["single","multi","true_false"].includes(type) ? "" : inputHtml}
         ${reviewMode ? answerHtml : ""}
         ${reviewMode ? teacherScoreHtml : ""}
         ${reviewMode ? analysisHtml : ""}
@@ -204,39 +215,63 @@ function getDisplayResult(q, qid) {
 }
 
 function collectAnswers() {
-  const answers = {};
+  const answers = Object.create(null);
   currentQuestions.forEach((q, idx) => {
     const qid = q.id || `q${idx + 1}`;
     const type = (q.type || "").toLowerCase();
     if (type === "multi") {
-      const checked = Array.from(document.querySelectorAll(`input[name='${qid}']:checked`)).map(i => i.value);
+      const checked = Array.from(document.querySelectorAll(`input[name='question-${idx}']:checked`)).map(i => i.value);
       answers[qid] = checked;
       return;
     }
     if (type === "single" || type === "true_false") {
-      const val = document.querySelector(`input[name='${qid}']:checked`)?.value || "";
+      const val = document.querySelector(`input[name='question-${idx}']:checked`)?.value || "";
       answers[qid] = val;
       return;
     }
-    const val = document.querySelector(`[name='${qid}']`)?.value || "";
+    const val = document.querySelector(`[name='question-${idx}']`)?.value || "";
     answers[qid] = val;
   });
   return answers;
 }
 
+function blankQuestions() {
+  return Array.from(document.querySelectorAll("#exerciseBody .question-item")).filter(row =>
+    !row.querySelector("input:checked") && !row.querySelector("textarea, input[type=text]")?.value.trim()
+  );
+}
+
+function updateProgress() {
+  const container = document.querySelector(".answer-progress");
+  const total = currentQuestions.length;
+  container.hidden = !total || assignmentStatus === "completed";
+  if (container.hidden) return;
+  const done = total - blankQuestions().length;
+  const meter = document.getElementById("answerProgress");
+  meter.max = total;
+  meter.value = done;
+  document.getElementById("answerCount").textContent = t("progress").replace("{done}", done).replace("{total}", total);
+  document.getElementById("nextBlank").disabled = done === total || saving;
+}
+
 function updateActionState() {
-  const saveBtn = document.getElementById("exerciseSave");
-  const submitBtn = document.getElementById("exerciseSubmit");
-  if (!saveBtn || !submitBtn) return;
-
   const done = assignmentStatus === "completed";
-  saveBtn.disabled = done;
-  submitBtn.disabled = done;
-
+  const locked = saving || done || !currentQuestions.length;
+  document.querySelector(".exercise-actions").hidden = done;
+  document.getElementById("exerciseSave").disabled = locked;
+  document.getElementById("exerciseSubmit").disabled = locked;
+  document.querySelectorAll("#exerciseBody input, #exerciseBody textarea").forEach(input => {
+    input.disabled = saving || done;
+  });
+  updateProgress();
+  const status = submissionStatus === "pending_review" ? t("pending")
+    : done ? t("graded") : assignmentStatus === "saved" ? t("saved") : "";
+  document.getElementById("exerciseMeta").textContent = status;
   if (done) {
     const scoreText = typeof currentAutoScore === "number" ? `${t("autoScore")} ${currentAutoScore}` : "";
     const totalText = typeof currentTotalScore === "number" ? `${t("totalScore")} ${currentTotalScore}` : "";
     const meta = [scoreText, totalText].filter(Boolean).join(" · ");
+    document.getElementById("exerciseMeta").textContent = [status, meta].filter(Boolean).join(" · ");
     setTip(meta ? t("submittedWithMeta").replace("{meta}", meta) : `${t("submitted")} ${t("submittedHint")}`);
   } else if (assignmentStatus === "saved") {
     setTip(t("savedHint"));
@@ -262,32 +297,25 @@ async function loadExercise() {
     currentTotalScore = data.total_score;
 
     const title = document.getElementById("exerciseTitle");
-    const meta = document.getElementById("exerciseMeta");
     if (title) title.textContent = data.title || t("homework");
-    if (meta) {
-      const statusText = submissionStatus ? `${t("status")}: ${submissionStatus}` : "";
-      const totalText = typeof currentTotalScore === "number" ? `${t("totalScore")}: ${currentTotalScore}` : "";
-      meta.textContent = [statusText, totalText].filter(Boolean).join(" · ");
-    }
-
     if (assignmentStatus === "completed") {
-      await loadReviewDetail();
+      await loadReviewDetail(data.draft_answers || {});
     } else {
       reviewMode = false;
       renderExercise(currentQuestions, data.draft_answers || {});
       updateActionState();
     }
   } catch {
-    alert(t("loadFailed"));
-    openBack();
+    studentMessage(document.getElementById("exerciseBody"), t("loadFailed"), loadExercise);
   }
 }
 
-async function loadReviewDetail() {
+async function loadReviewDetail(fallback) {
   if (!currentPublishId) return;
   try {
     const detail = await apiGet(`/api/student/review/${currentPublishId}`);
     reviewMode = true;
+    submissionStatus = detail.status || submissionStatus;
     currentQuestions = detail.questions || [];
     currentAutoScore = detail.auto_score;
     currentTotalScore = detail.total_score;
@@ -303,70 +331,80 @@ async function loadReviewDetail() {
     renderExercise(currentQuestions, draft);
     updateActionState();
   } catch {
-    renderExercise(currentQuestions, {});
+    renderExercise(currentQuestions, fallback);
     updateActionState();
+    setTip(t("reviewFailed"));
   }
 }
 
-async function saveExercise() {
-  if (!currentPublishId) return;
-  const answers = collectAnswers();
-  try {
-    const res = await fetch(`/api/student/exercises/${currentPublishId}/save`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${localStorage.getItem("auth_token") || ""}`
-      },
-      body: JSON.stringify({ answers })
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || data.code !== 0) {
-      alert(data.message || t("saveFailed"));
-      return;
-    }
-    assignmentStatus = "saved";
-    submissionStatus = "saved";
-    setTip(t("savedHint"));
-    alert(t("saveSuccess"));
-  } catch {
-    alert(t("saveFailed"));
+async function persistExercise(submit) {
+  if (saving || !currentPublishId || !currentQuestions.length || assignmentStatus === "completed") return;
+  if (submit) {
+    const count = blankQuestions().length;
+    if (!window.confirm(count ? t("confirmBlank").replace("{count}", count) : t("confirm"))) return;
   }
-}
-
-async function submitExercise() {
-  if (!currentPublishId) return;
   const answers = collectAnswers();
+  saving = true;
+  updateActionState();
+  setTip(shellText("loading"));
+  let message;
   try {
-    const res = await fetch(`/api/student/exercises/${currentPublishId}/submit`, {
+    const action = submit ? "submit" : "save";
+    const res = await fetch(`/api/student/exercises/${currentPublishId}/${action}`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${localStorage.getItem("auth_token") || ""}`
-      },
+      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${getToken()}` },
       body: JSON.stringify({ answers })
     });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || data.code !== 0) {
-      alert(data.message || t("submitFailed"));
+    const response = await res.json();
+    if (!res.ok || response.code !== 0) {
+      if (res.status === 401) redirectToLoginOnAuthError("401");
+      throw new Error("Request failed");
+    }
+    dirty = false;
+    if (!submit) {
+      assignmentStatus = "saved";
+      submissionStatus = "saved";
       return;
     }
+    const data = response.data || {};
     assignmentStatus = "completed";
-    submissionStatus = data.status || t("graded");
+    submissionStatus = data.status || "graded";
     currentAutoResult = data.auto_result || {};
     currentAutoScore = data.auto_score;
     currentTotalScore = data.total_score;
-    await loadReviewDetail();
-    alert(t("submitSuccess"));
+    await loadReviewDetail(answers);
+    if (!reviewMode) message = t("reviewFailed");
+    document.querySelector(".exercise-card").scrollIntoView({block:"start"});
   } catch {
-    alert(t("submitFailed"));
+    message = t(submit ? "submitFailed" : "saveFailed");
+  } finally {
+    saving = false;
+    updateActionState();
+    if (message) setTip(message);
   }
 }
 
 function bindEvents() {
+  document.getElementById("exerciseBody").addEventListener("input", () => {
+    dirty = true;
+    updateProgress();
+    setTip(t("unsaved"));
+  });
+  document.getElementById("nextBlank").addEventListener("click", () => {
+    const row = blankQuestions()[0];
+    if (row) {
+      row.scrollIntoView({block:"center"});
+      row.querySelector("input, textarea")?.focus({preventScroll:true});
+    }
+  });
+  window.addEventListener("beforeunload", event => {
+    if (!dirty) return;
+    event.preventDefault();
+    event.returnValue = true;
+  });
   document.getElementById("btnBack")?.addEventListener("click", openBack);
-  document.getElementById("exerciseSave")?.addEventListener("click", saveExercise);
-  document.getElementById("exerciseSubmit")?.addEventListener("click", submitExercise);
+  document.getElementById("exerciseSave")?.addEventListener("click", () => persistExercise(false));
+  document.getElementById("exerciseSubmit")?.addEventListener("click", () => persistExercise(true));
 }
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -379,7 +417,14 @@ document.addEventListener("DOMContentLoaded", () => {
   if (i18n) {
     i18n.onLocaleChange(() => {
       applyPageI18n();
-      loadExercise();
+      if (currentQuestions.length) {
+        const draft = reviewMode
+          ? Object.fromEntries(currentQuestions.map(q => [q.id, q.student_answer]))
+          : collectAnswers();
+        renderExercise(currentQuestions, draft);
+      }
+      updateActionState();
+      if (dirty) setTip(t("unsaved"));
     });
   }
 });

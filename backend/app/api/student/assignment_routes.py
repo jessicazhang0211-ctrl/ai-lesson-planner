@@ -40,7 +40,7 @@ def list_assignments():
         lessons = {l.id: l for l in Lesson.query.filter(Lesson.id.in_(lesson_ids)).all()} if lesson_ids else {}
         exercises = {e.id: e for e in Exercise.query.filter(Exercise.id.in_(exercise_ids)).all()} if exercise_ids else {}
 
-        cls = Classroom.query.get(profile.class_id)
+        cls = db.session.get(Classroom, profile.class_id)
         class_name = cls.name if cls else ""
 
         result = []
@@ -68,9 +68,9 @@ def list_assignments():
             })
 
         return ok(result)
-    except Exception as ex:
+    except Exception:
         current_app.logger.exception("list_assignments failed, user_id=%s", user_id)
-        return err(f"list_assignments internal error: {ex}", http_status=500)
+        return err("could not load assignments; please try again", http_status=500)
 
 
 @bp.route("/exercises/<int:publish_id>", methods=["GET"])
@@ -84,7 +84,7 @@ def get_exercise(publish_id: int):
     if not profile:
         return err("student profile not found", http_status=404)
 
-    pub = ResourcePublish.query.get(publish_id)
+    pub = db.session.get(ResourcePublish, publish_id)
     if not pub or pub.revoked or pub.class_id != profile.class_id or pub.resource_type != "exercise":
         return err("publish not found", http_status=404)
 
@@ -92,7 +92,7 @@ def get_exercise(publish_id: int):
     if profile.student_id not in ids:
         return err("not allowed", http_status=403)
 
-    exercise = Exercise.query.get(pub.resource_id)
+    exercise = db.session.get(Exercise, pub.resource_id)
     data = _resolve_exercise_structured(exercise)
     if not exercise or not data:
         return err("exercise format not supported", http_status=400)
@@ -108,8 +108,9 @@ def get_exercise(publish_id: int):
     if submission:
         submission_status = submission.status or ""
         auto_score = submission.auto_score
-        teacher_score = submission.teacher_score
-        total_score = submission.total_score
+        if submission_status == "graded":
+            teacher_score = submission.teacher_score
+            total_score = submission.total_score
         if submission.answers:
             try:
                 draft_answers = json.loads(submission.answers)
@@ -120,13 +121,11 @@ def get_exercise(publish_id: int):
                 auto_result = json.loads(submission.auto_result)
             except Exception:
                 auto_result = {}
-        if submission_status == "pending_review" and (teacher_score is not None or total_score is not None):
-            submission_status = "graded"
 
-    # strip answers
+    # Explanations often reveal the answer. Return them on the review page only.
     questions = []
     for q in data.get("questions", []):
-        q2 = {k: v for k, v in q.items() if k != "answer"}
+        q2 = {k: v for k, v in q.items() if k not in ("answer", "analysis", "explanation", "solution")}
         questions.append(q2)
 
     return ok({

@@ -10,7 +10,7 @@ const scoresDict = {
     kpiAvgWeekLabel: "本周平均分",
     kpiAvgWeekSub: "最近 7 天",
     kpiLatestLabel: "最新成绩",
-    kpiLatestSub: "最近一次提交",
+    kpiLatestSub: "最近一次评分",
     trendTitle: "成绩趋势",
     trendSub: "最近 10 次作业",
     recentScoreTitle: "最近成绩",
@@ -20,7 +20,7 @@ const scoresDict = {
     weakSpotLabel: "薄弱知识点",
     studyStateLabel: "学习状态",
     studyTipLabel: "建议",
-    empty: "(空)",
+    empty: "暂无成绩记录", pending: "待批改", notSubmitted: "未提交",
     loading: "加载中...",
     exercise: "练习",
     homework: "作业"
@@ -31,12 +31,12 @@ const scoresDict = {
     heroSub: "View recent scores and your personal learning analysis.",
     kpiSubmissionLabel: "Submission Rate",
     kpiSubmissionSub: "Submitted / Total assignments",
-    kpiAvgAllLabel: "Average Score (All)",
+    kpiAvgAllLabel: "Overall",
     kpiAvgAllSub: "Cumulative average",
-    kpiAvgWeekLabel: "Average Score (Week)",
+    kpiAvgWeekLabel: "7-day average",
     kpiAvgWeekSub: "Last 7 days",
     kpiLatestLabel: "Latest Score",
-    kpiLatestSub: "Most recent submission",
+    kpiLatestSub: "Latest graded work",
     trendTitle: "Score Trend",
     trendSub: "Last 10 assignments",
     recentScoreTitle: "Recent Scores",
@@ -46,7 +46,7 @@ const scoresDict = {
     weakSpotLabel: "Weak Knowledge Point",
     studyStateLabel: "Study Status",
     studyTipLabel: "Suggestion",
-    empty: "(empty)",
+    empty: "No scores yet", pending: "Pending review", notSubmitted: "Not submitted",
     loading: "Loading...",
     exercise: "Exercise",
     homework: "Assignment"
@@ -129,26 +129,26 @@ async function renderScores() {
     try {
       const scores = await apiGet("/api/student/scores");
       if (!scores.length) {
-        scoreBox.innerHTML = `<div style="color:#8a8f98;font-size:12px;">${t("empty")}</div>`;
+        studentMessage(scoreBox, t("empty"));
       } else {
         scoreBox.innerHTML = scores.map(item => {
-          const value = item.score != null ? item.score : "--";
+          const value = item.score ?? (item.status === "completed" ? t("pending") : t("notSubmitted"));
           const maxScore = item.max_score != null ? item.max_score : null;
-          const display = maxScore != null ? `${value}/${maxScore}` : `${value}`;
+          const display = item.score != null && maxScore != null ? `${value}/${maxScore}` : `${value}`;
           const meta = item.completed_at || item.published_at || "";
           return `
             <div class="score-item">
               <div>
-                <div class="score-title">${item.title || t("exercise")}</div>
-                <div class="score-sub">${meta}</div>
+                <div class="score-title">${studentEscape(item.title || t("exercise"))}</div>
+                <div class="score-sub">${studentEscape(meta)}</div>
               </div>
-              <div class="score-value">${display}</div>
+              <div class="score-value">${studentEscape(display)}</div>
             </div>
           `;
         }).join("");
       }
     } catch {
-      scoreBox.innerHTML = `<div style="color:#8a8f98;font-size:12px;">${t("empty")}</div>`;
+      studentMessage(scoreBox, shellText("loadError"), renderScores);
     }
   }
 
@@ -179,7 +179,7 @@ async function renderScores() {
     if (studyState) studyState.textContent = translateInsightValue(overview.analysis?.study_state || "--", "study_state") || "--";
     if (studyTip) studyTip.textContent = translateInsightValue(overview.analysis?.study_tip || "--", "study_tip") || "--";
   } catch {
-    renderTrendChart([]);
+    studentMessage(document.getElementById("scoreTrend"), shellText("loadError"), renderScores);
     const weakSpot = document.getElementById("weakSpot");
     const studyState = document.getElementById("studyState");
     const studyTip = document.getElementById("studyTip");
@@ -189,32 +189,25 @@ async function renderScores() {
   }
 }
 
-function escapeAttr(s) {
-  return String(s ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll("\"", "&quot;");
-}
-
 function renderTrendChart(items) {
+  items = items.filter(item => item.score != null && Number.isFinite(Number(item.score)));
   const box = document.getElementById("scoreTrend");
   if (!box) return;
   if (!items.length) {
-    box.innerHTML = `<div style="color:#8a8f98;font-size:12px;">${t("empty")}</div>`;
+    studentMessage(box, t("empty"));
     return;
   }
 
-  const width = 640;
+  const width = Math.min(840, Math.max(300, box.clientWidth - 16));
   const height = 220;
-  const padding = 24;
+  const padding = 32;
   const maxScore = Math.max(...items.map(i => i.score ?? 0), 100);
   const minScore = Math.min(...items.map(i => i.score ?? 0), 0);
   const range = Math.max(1, maxScore - minScore);
 
   const stepX = (width - padding * 2) / Math.max(1, items.length - 1);
   const points = items.map((item, idx) => {
-    const x = padding + stepX * idx;
+    const x = items.length === 1 ? width / 2 : padding + stepX * idx;
     const y = height - padding - ((item.score - minScore) / range) * (height - padding * 2);
     return { x, y, label: item.label || "" };
   });
@@ -223,14 +216,19 @@ function renderTrendChart(items) {
   const dots = points.map((p, idx) => {
     const item = items[idx] || {};
     const score = item.score != null ? item.score : "--";
-    const title = escapeAttr(item.title || "");
-    const label = escapeAttr(item.label || "");
-    return `<circle class="trend-point" cx="${p.x}" cy="${p.y}" r="4" data-score="${score}" data-title="${title}" data-label="${label}" />`;
+    const title = studentEscape(item.title || "");
+    const label = studentEscape(item.label || "");
+    return `<circle tabindex="0" aria-label="${title} ${label} ${score}" class="trend-point" cx="${p.x}" cy="${p.y}" r="4" data-score="${score}" data-title="${title}" data-label="${label}" />`;
   }).join("");
-  const labels = points.map(p => `<text x="${p.x}" y="${height - 6}" text-anchor="middle">${p.label}</text>`).join("");
+  const labels = points.filter((p,i) => width > 480 || points.length <= 6 || i % 2 === 0).map(p => `<text x="${p.x}" y="${height - 6}" text-anchor="middle">${studentEscape(p.label)}</text>`).join("");
 
   box.innerHTML = `
-    <svg viewBox="0 0 ${width} ${height}" class="trend-svg" role="img" aria-label="score trend">
+    <svg viewBox="0 0 ${width} ${height}" class="trend-svg" role="img" aria-label="${t("trendTitle")}">
+      ${[0, .25, .5, .75, 1].map(v => {
+        const y = padding + v * (height - 2 * padding);
+        return `<text x="${padding - 8}" y="${y + 4}" text-anchor="end">${Math.round(maxScore - v * range)}</text>
+          <path d="M${padding},${y} h${width - 2 * padding}" stroke="#e4e9f4" stroke-dasharray="4 4"/>`;
+      }).join("")}
       <path d="${path}" class="trend-line"></path>
       ${dots}
       ${labels}
@@ -243,18 +241,23 @@ function renderTrendChart(items) {
   box.appendChild(tooltip);
 
   box.querySelectorAll(".trend-point").forEach(point => {
-    point.addEventListener("mousemove", (e) => {
+    const showTooltip = () => {
       const score = point.getAttribute("data-score") || "--";
       const title = point.getAttribute("data-title") || "";
       const label = point.getAttribute("data-label") || "";
       const rect = box.getBoundingClientRect();
-      const x = e.clientX - rect.left;
-      const y = e.clientY - rect.top;
+      const { left, top, width } = point.getBoundingClientRect();
+      const x = left + width / 2 - rect.left;
+      const y = top - rect.top;
       tooltip.textContent = `${title || t("homework")}: ${score}${label ? ` · ${label}` : ""}`;
-      tooltip.style.left = `${x}px`;
+      const edge = tooltip.offsetWidth / 2 + 4;
+      tooltip.style.left = `${Math.max(edge, Math.min(rect.width - edge, x))}px`;
       tooltip.style.top = `${y - 12}px`;
       tooltip.classList.add("show");
-    });
+    };
+    point.addEventListener("focus", showTooltip);
+    point.addEventListener("mouseenter", showTooltip);
+    point.addEventListener("blur", () => tooltip.classList.remove("show"));
     point.addEventListener("mouseleave", () => {
       tooltip.classList.remove("show");
     });

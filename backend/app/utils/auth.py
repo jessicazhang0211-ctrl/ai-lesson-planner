@@ -57,7 +57,7 @@ def token_required(f):
         auth = request.headers.get("Authorization", "")
         token = None
         if auth and auth.lower().startswith("bearer "):
-            token = auth.split(None, 1)[1]
+            token = auth[7:].strip()
         else:
             # fallback to X-Access-Token header
             token = request.headers.get("X-Access-Token") or request.args.get("token")
@@ -68,32 +68,32 @@ def token_required(f):
         try:
             payload = decode_token(token)
             g.current_user_id = int(payload.get("user_id") or payload.get("id") or 0)
-        except Exception as e:
+            if g.current_user_id <= 0:
+                return err("invalid or expired token", http_status=401)
+        except (jwt.InvalidTokenError, ValueError, TypeError):
             return err("invalid or expired token", http_status=401)
 
         # 学生账号若仍使用默认初始密码，强制先改密
-        try:
-            from app.models.user import User
-            from app.models.student_profile import StudentProfile
+        from app.extensions import db
+        from app.models.user import User
+        from app.models.student_profile import StudentProfile
+        from app.models.classroom import Student
 
-            uid = int(getattr(g, "current_user_id", 0) or 0)
-            if uid:
-                profile = StudentProfile.query.filter_by(user_id=uid).first()
-                if profile:
-                    u = User.query.get(uid)
-                    if u and u.check_password("123456"):
-                        g.must_change_password = True
-                        # Allow student-side read/write APIs in development even with initial password,
-                        # otherwise frontend may look like a CORS failure while actually being blocked by auth.
-                        if request.path != "/api/user/change-password" and not request.path.startswith("/api/student/"):
-                            return err(
-                                "password reset required",
-                                http_status=403,
-                                data={"must_change_password": True}
-                            )
-        except Exception:
-            # 不因附加校验影响已有鉴权流程
-            pass
+        g.current_user = db.session.get(User, g.current_user_id)
+        if not g.current_user:
+            return err("missing user", http_status=401)
+        profile = StudentProfile.query.filter_by(user_id=g.current_user_id).first()
+        if not profile and g.current_user.is_imported_student:
+            return err("account unavailable", http_status=401)
+        if profile:
+            student = db.session.get(Student, profile.student_id)
+            if not student or student.status == "disabled":
+                return err("account unavailable", http_status=401)
+        if profile and request.path != "/api/user/change-password":
+            if g.current_user.check_password("123456"):
+                return err("password reset required", http_status=403, data={"must_change_password": True})
+            if request.blueprint in {"lesson", "exercise", "resource", "class"}:
+                return err("teacher account required", http_status=403)
 
         return f(*args, **kwargs)
 

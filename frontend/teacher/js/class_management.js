@@ -166,7 +166,9 @@ const cmDict = {
     toast_archived: "已归档",
     toast_restored: "已恢复为进行中",
     toast_code_reset: "班级码已重置",
-    toast_pwd_reset: "已重置密码（演示）",
+    confirm_pwd_reset: (name) => `确定要重置「${name}」的登录密码吗？原密码将立即失效。新密码只显示一次，请私下告知学生并提醒及时修改。`,
+    toast_pwd_reset: "密码已重置，请保存新密码",
+    err_pwd_no_account: "该学生未关联唯一的登录账号，请先核对班级导入记录。",
     confirm_delete_class: "确定删除该班级？此操作不可撤销。",
     confirm_archive_class: "确定归档该班级？可在“已归档”中查看。",
     confirm_delete_student: "确定移出该学生？",
@@ -301,7 +303,9 @@ const cmDict = {
     toast_archived: "Archived",
     toast_restored: "Restored to active",
     toast_code_reset: "Code reset",
-    toast_pwd_reset: "Password reset (demo)",
+    confirm_pwd_reset: (name) => `Reset the password for ${name}? The old password will stop working immediately. The new password will appear once. Share it privately and ask the student to change it.`,
+    toast_pwd_reset: "Password reset. Save the new password",
+    err_pwd_no_account: "No unique login account is linked to this student. Check the class import records.",
     confirm_delete_class: "Delete this class? This cannot be undone.",
     confirm_archive_class: "Archive this class? You can find it under “Archived”.",
     confirm_delete_student: "Remove this student?",
@@ -824,13 +828,19 @@ function onStudentActionClick(e) {
   if (action === "edit") { openStuModal("edit", s.id); return; }
 
   if (action === "resetpwd") {
-    if (typeof s.id === 'number' && typeof cls.id === 'number') {
-      apiFetch(`/api/class/${cls.id}/students/${s.id}/reset-password`, { method: 'POST', body: JSON.stringify({}) })
-        .then(d => { alert(`${t('toast_pwd_reset')}: ${d.new_password}`); })
-        .catch(() => { alert(t('err_reset_pwd_failed')); });
+    if (typeof s.id !== "number" || typeof cls.id !== "number") {
+      alert(t("err_pwd_no_account"));
       return;
     }
-    alert(t("toast_pwd_reset"));
+    const label = [cls.name, s.name, s.stu_id].filter(Boolean).join(" · ");
+    if (btn.disabled || !window.confirm(t("confirm_pwd_reset")(label))) return;
+    btn.disabled = true;
+    apiFetch(`/api/class/${cls.id}/students/${s.id}/reset-password`, {
+      method: "POST", body: JSON.stringify({ confirm_reset: true })
+    })
+      .then(d => alert(`${t("toast_pwd_reset")}\n${d.new_password}`))
+      .catch(err => alert(t(err.message === "student account not linked" ? "err_pwd_no_account" : "err_reset_pwd_failed")))
+      .finally(() => { btn.disabled = false; });
     return;
   }
 
@@ -1226,8 +1236,7 @@ function exportClass() {
   // If this is a persisted class (numeric id), request server Excel export
   if (typeof cls.id === 'number') {
     const API_BASE = '';
-    const user = getLoginUser();
-    const headers = { 'X-User-Id': user && user.id ? String(user.id) : '' };
+    const headers = { Authorization: `Bearer ${localStorage.getItem('auth_token') || ''}` };
     const url = `${API_BASE}/api/class/${cls.id}/export?format=xlsx`;
     fetch(url, { method: 'GET', headers })
       .then(async (res) => {
@@ -1415,21 +1424,13 @@ function importCSVFile(file) {
 // helper to call backend endpoints with raw body (no JSON header)
 async function apiFetchRaw(path, opts = {}) {
   const API_BASE = '';
-  const user = getLoginUser();
   const headers = (opts.headers || {});
-  if (user && user.id) headers['X-User-Id'] = String(user.id);
-  const url = path.startsWith('http') ? path : (API_BASE + path);
+  headers.Authorization = `Bearer ${localStorage.getItem('auth_token') || ''}`;
+  const url = new URL(API_BASE + path, location.origin);
+  if (url.origin !== location.origin) throw new Error("Unexpected import destination");
   const res = await fetch(url, Object.assign({}, opts, { headers }));
-  let data = null;
-  try {
-    data = await res.json();
-  } catch (e) {
-    const txt = await res.text();
-    // throw clearer error when server returned non-JSON (e.g., HTML)
-    const err = new Error('Non-JSON response from server: ' + (txt ? txt.slice(0,200) : '[empty]'));
-    err.rawText = txt;
-    throw err;
-  }
+  const data = await res.json().catch(() => null);
+  if (!data) throw new Error(`Import failed (HTTP ${res.status})`);
   if (!res.ok || data.code !== 0) {
     const msg = (data && data.message) ? data.message : ('HTTP ' + res.status);
     const err = new Error(msg || 'api error');
@@ -1621,10 +1622,8 @@ function getLoginUser() {
 
 async function apiFetch(path, opts = {}) {
   const API_BASE = '';
-  const user = getLoginUser();
   const headers = (opts.headers || {});
   headers['Content-Type'] = headers['Content-Type'] || 'application/json';
-  if (user && user.id) headers['X-User-Id'] = String(user.id);
   const token = localStorage.getItem('auth_token');
   if (token) headers['Authorization'] = `Bearer ${token}`;
   const url = path.startsWith('http') ? path : (API_BASE + path);

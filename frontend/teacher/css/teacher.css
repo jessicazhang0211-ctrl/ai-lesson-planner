@@ -67,7 +67,7 @@ body {
   height: 32px;
   margin: 0 auto 14px;
   border: 3px solid #dbeafe;
-  border-top-color: #056de8;
+  border-top-color: #4f46e5;
   border-radius: 50%;
   animation: generation-progress-spin 1s linear infinite;
 }
@@ -84,10 +84,10 @@ body {
   width: 0;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, #056de8, #55a7ff);
+  background: linear-gradient(90deg, #4f46e5, #9a94ff);
   transition: width .6s ease;
 }
-.generation-progress-percent { margin-top: 8px; color: #056de8; font-size: 13px; font-variant-numeric: tabular-nums; }
+.generation-progress-percent { margin-top: 8px; color: #4f46e5; font-size: 13px; font-variant-numeric: tabular-nums; }
 .generation-progress-time { margin-top: 12px; color: #334155; }
 .generation-progress-elapsed { margin-top: 4px; color: #64748b; font-size: 12px; font-variant-numeric: tabular-nums; }
 .generation-progress-note { margin-top: 16px; color: #8a8f98; font-size: 12px; }
@@ -99,151 +99,6 @@ body {
 }
 
 
-/* 顶部栏 */
-.topbar {
-  height: 56px;
-  background: #ffffff;
-  color: #1f2329;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0 24px;
-  border-bottom: 1px solid #e5e6eb;
-}
-
-.system-name {
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.topbar-left {
-  display: flex;
-  align-items: center;
-  cursor: pointer;
-}
-
-.logo {
-  height: 32px;
-  margin-right: 10px;
-}
-
-.topbar-right {
-  position: relative;
-  display: flex;
-  align-items: center;
-  cursor: pointer;
-  color: #1f2329;
-}
-
-.username {
-  margin-right: 10px;
-  font-size: 14px;
-}
-
-.avatar {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-}
-
-/* 用户下拉菜单 */
-.user-menu {
-  display: none;
-  position: absolute;
-  right: 0;
-  top: 44px;
-  width: 160px;
-  background: #ffffff;
-  border: 1px solid #e5e6eb;
-  border-radius: 6px;
-  box-shadow: 0 6px 20px rgba(0,0,0,.08);
-  z-index: 100;
-}
-
-.user-menu .menu-item {
-  padding: 10px 14px;
-  font-size: 14px;
-  cursor: pointer;
-}
-
-.user-menu .menu-item:hover {
-  background: #f6f7f9;
-}
-
-.user-menu .logout {
-  color: #d93026;
-}
-
-/* 主体布局 */
-.layout {
-  display: flex;
-  height: calc(100vh - 56px);
-}
-
-/* 侧边栏 */
-/* 侧边栏默认展开 */
-.sidebar {
-  width: 200px;
-  background: #ffffff;
-  border-right: 1px solid #e5e6eb;
-  transition: width 0.25s ease;
-  overflow: hidden;
-}
-
-/* 收起后：变窄 */
-.sidebar.collapsed {
-  width: 56px; /* 只留一个按钮区域 */
-}
-
-/* 收起后：菜单完全隐藏（不显示文字、不显示图标、不需要可点击） */
-.sidebar.collapsed .menu {
-  display: none;
-}
-
-/* toggle 按钮始终可见 */
-.toggle-btn {
-  padding: 12px;
-  text-align: center;
-  cursor: pointer;
-  color: #646464;
-  user-select: none;
-}
-
-/* sidebar menu item（统一 a / div 的行为） */
-.menu .menu-item {
-  display: block;              /* 让 <a> 像块级元素，整行可点 */
-  padding: 12px 20px;
-  font-size: 14px;
-  color: #1f2329;
-  cursor: pointer;
-  text-decoration: none;       /* 去掉 <a> 默认下划线 */
-  border-left: 3px solid transparent;
-}
-
-/* hover */
-.menu .menu-item:hover {
-  background: #f6f7f9;
-}
-
-/* active */
-.menu .menu-item.active {
-  background: #eef4ff;
-  color: #056de8;
-  border-left: 3px solid #056de8;
-}
-
-/* 主内容 */
-.content {
-  flex: 1;
-  padding: 24px 32px;
-  background: #f6f7f9;
-}
-
-.content h1 {
-  font-size: 20px;
-  font-weight: 600;
-  margin-bottom: 12px;
-}
 
 .content p {
   font-size: 14px;
@@ -252,14 +107,6 @@ body {
 
 
 /* setting 界面样式*/
-.card {
-  background: #fff;
-  border: 1px solid #e5e6eb;
-  border-radius: 10px;
-  padding: 16px 18px;
-  box-shadow: 0 6px 16px rgba(0,0,0,.06);
-}
-
 .card-title {
   font-size: 16px;
   font-weight: 600;
@@ -286,14 +133,14 @@ select {
   outline: none;
 }
 select:focus {
-  border-color: #056de8;
+  border-color: #4f46e5;
   box-shadow: 0 0 0 3px rgba(5,109,232,.12);
 }
 
 .actions { margin-top: 14px; }
 
 .primary-link {
-  color: #056de8;
+  color: #4f46e5;
   text-decoration: none;
   font-weight: 600;
 }
@@ -344,7 +191,7 @@ select:focus {
 
 .settings-item.active{
   background: #eef4ff;
-  color: #056de8;
+  color: #4f46e5;
 }
 
 .settings-item .chev{
@@ -387,7 +234,7 @@ select:focus {
 }
 
 .field input:focus{
-  border-color:#056de8;
+  border-color:#4f46e5;
   box-shadow: 0 0 0 3px rgba(5,109,232,.12);
 }
 
@@ -440,7 +287,7 @@ select:focus {
 .row-item:hover .row-actions{ opacity:1; }
 
 .edit-link{
-  color:#056de8;
+  color:#4f46e5;
   text-decoration:none;
   font-weight:600;
   font-size:13px;
@@ -467,7 +314,7 @@ select:focus {
 }
 
 .inline-input:focus, .inline-select:focus, .inline-textarea:focus{
-  border-color:#056de8;
+  border-color:#4f46e5;
   box-shadow: 0 0 0 3px rgba(5,109,232,.12);
 }
 

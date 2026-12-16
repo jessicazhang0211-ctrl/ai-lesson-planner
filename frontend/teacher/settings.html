@@ -5,45 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <title>Settings · AI Lesson Planner</title>
   <link rel="stylesheet" href="./css/teacher.css" />
+  <link rel="stylesheet" href="./css/workspace.css" />
 </head>
 <body>
 
 <!-- 顶部导航栏（与主页一致） -->
-<header class="topbar">
-  <div class="topbar-left" onclick="goHome()">
-    <img src="../assets/logo.png" class="logo" alt="logo" />
-    <span class="system-name" id="appName">AI Lesson Planner</span>
-  </div>
-
-  <div class="topbar-right" id="userArea" onclick="toggleUserMenu()">
-    <span class="username">User</span>
-    <img src="../assets/avatar.svg" class="avatar" alt="avatar" />
-    <div class="user-menu" id="userMenu">
-      <div class="menu-item" data-i18n="settings" onclick="goSettings()">Settings</div>
-      <div class="menu-item logout" data-i18n="logout" onclick="logout()">Sign out</div>
-
-    </div>
-  </div>
-</header>
-
+<header class="topbar"></header>
 <div class="layout">
-  <!-- 侧边栏（与主页一致） -->
-  <aside class="sidebar" id="sidebar">
-    <div class="toggle-btn" onclick="toggleSidebar()">☰</div>
-    <nav class="menu">
-      <a class="menu-item" href="./index.html" data-i18n="dashboard">Dashboard</a>
-      <a class="menu-item" href="./index.html#lesson" data-i18n="lesson">Lesson Plan</a>
-      <a class="menu-item" href="./index.html#ppt" data-i18n="ppt">PPT Generator</a>
-      <a class="menu-item" href="./index.html#exercise" data-i18n="exercise">Exercise Design</a>
-      <a class="menu-item" href="./resource.html" data-i18n="resource">Resource Manager</a>
-      <a class="menu-item" href="./review.html" data-i18n="review">Assignment Review</a>
-      <a class="menu-item" href="./knowledge.html" data-i18n="knowledge">Knowledge Base</a>
-      <a class="menu-item" href="./validation.html" data-i18n="validation">Validation Logs</a>
-      <a class="menu-item" href="./class_management.html" data-i18n="class">Class Management</a>
-      <a class="menu-item active" href="./settings.html" data-i18n="settings">Settings</a>
-      
-    </nav>
-  </aside>
+  <aside class="sidebar" id="sidebar" data-page="settings"></aside>
 
   <!-- 主内容区：设置 -->
   <main class="content">

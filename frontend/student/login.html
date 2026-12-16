@@ -1,74 +1,13 @@
-<!DOCTYPE html>
-<html lang="zh">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>AI Lesson Planner - Student Login</title>
-  <link rel="stylesheet" href="../css/login.css" />
-</head>
-
-<body>
-  <a class="student-link" id="teacherLink" href="../login.html">教师端</a>
-  <a class="lang-toggle" id="langToggle" href="#">EN</a>
-
-  <div class="page">
-    <div class="card-wrap">
-      <div class="logo-badge" aria-hidden="true">
-        <img src="../assets/logo.png" alt="logo" />
-      </div>
-
-      <div class="card">
-        <div class="topbar">
-          <div class="brand" id="appName">AI 辅助备课系统</div>
-        </div>
-
-        <h1 class="title" id="title">学生登录</h1>
-        <p class="subtitle" id="subtitle">欢迎回来，请登录继续</p>
-
-        <form class="form" id="loginForm">
-          <label class="label" id="stuIdLabel">
-            学号
-            <input
-              class="input"
-              id="stuId"
-              type="text"
-              autocomplete="username"
-              placeholder="请输入学号"
-            />
-          </label>
-
-          <label class="label" id="passwordLabel">
-            密码
-            <input
-              class="input"
-              id="password"
-              type="password"
-              autocomplete="current-password"
-              placeholder="••••••••"
-            />
-          </label>
-
-          <div class="row">
-            <label class="checkbox">
-              <input type="checkbox" id="remember" />
-              <span id="rememberText">记住我</span>
-            </label>
-            <a class="link" href="#" id="forgotLink">忘记密码？</a>
-          </div>
-
-          <p class="error" id="error" style="display:none;"></p>
-
-          <button class="btn" id="submitBtn" type="submit">登录</button>
-        </form>
-
-        <div class="footer">
-          <span id="hintText">使用教师分配的学号和初始密码登录：123456</span>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <script src="../js/i18n.js"></script>
-  <script src="./js/login.js"></script>
-</body>
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AI Lesson Planner</title>
+    <link rel="icon" href="/assets/brand.svg" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
 </html>
